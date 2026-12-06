@@ -1,0 +1,215 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ============================================================ -->
+    <!-- Package visibility / management                              -->
+    <!-- ============================================================ -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- ============================================================ -->
+    <!-- UI / services                                                -->
+    <!-- ============================================================ -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- ============================================================ -->
+    <!-- Device admin                                                 -->
+    <!-- ============================================================ -->
+    <uses-permission android:name="android.permission.BIND_DEVICE_ADMIN"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- ============================================================ -->
+    <!-- Accessibility                                                -->
+    <!-- ============================================================ -->
+    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- ============================================================ -->
+    <!-- Shizuku / privileged shell                                   -->
+    <!-- ============================================================ -->
+    <!-- Needed to receive the binder from the Shizuku manager app. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!--
+      The following are *privileged* permissions: they are held by the shell/root
+      uid and are invoked through Shizuku or `su`, never granted to this app
+      directly. Declaring them keeps the manifest honest about intent.
+    -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REVOKE_RUNTIME_PERMISSIONS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.READ_LOGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.BATTERY_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- ============================================================ -->
+    <!-- 落·卓理 自定义 Shizuku 兼容 API 的自定义权限（唯一命名）      -->
+    <!-- 声明为 signature 级别：仅同签名应用可持有，保护自定义 API。   -->
+    <!-- ============================================================ -->
+    <permission
+        android:name="com.luozhuoli.api.permission.API"
+        android:label="落·卓理 自定义 Shizuku API"
+        android:description="@string/luo_api_permission_desc"
+        android:protectionLevel="signature" />
+
+    <application
+        android:label="@string/app_name"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:requestLegacyExternalStorage="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- ======================================================== -->
+        <!-- Accessibility service                                    -->
+        <!-- ======================================================== -->
+        <service
+            android:name=".LuoAccessibilityService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- ======================================================== -->
+        <!-- Device administrator                                     -->
+        <!-- ======================================================== -->
+        <receiver
+            android:name=".LuoDeviceAdminReceiver"
+            android:label="@string/app_name"
+            android:description="@string/accessibility_service_description"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- ======================================================== -->
+        <!-- Shizuku provider – authorities MUST be ${applicationId}.shizuku -->
+        <!-- ======================================================== -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:readPermission="moe.shizuku.manager.permission.API_V23"
+            android:writePermission="moe.shizuku.manager.permission.API_V23" />
+
+        <!-- ======================================================== -->
+        <!-- 落·卓理 自定义 Shizuku 兼容 API（唯一命名，见 ShizukuApiConfig）-->
+        <!-- authority / permission / descriptor 均不复用官方命名，      -->
+        <!-- 避免与官方或其它魔改版冲突。此 provider 是"捕获 Shizuku    -->
+        <!-- 请求"的自定义入口。                                        -->
+        <!-- ======================================================== -->
+        <provider
+            android:name=".ShizukuApiProvider"
+            android:authorities="${applicationId}.api.provider"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="com.luozhuoli.api.permission.API" />
+
+        <!-- ======================================================== -->
+        <!-- FileProvider – used when sideloading APKs                -->
+        <!-- ======================================================== -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Shizuku manager (needed for provider visibility on API 30+) -->
+        <package android:name="rikka.shizuku" />
+        <package android:name="moe.shizuku.privileged.api" />
+        <!-- Superuser managers -->
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <!-- APK install / uninstall handlers -->
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+            <data android:scheme="content" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DELETE" />
+            <data android:scheme="package" />
+        </intent>
+        <!-- Device policy / accessibility settings screens -->
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.APPLICATION_SETTINGS" />
+        </intent>
+    </queries>
+</manifest>

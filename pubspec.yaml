@@ -1,0 +1,36 @@
+name: luo_zhuoli
+description: "落·卓理 — 专业安卓高级权限管理器（root / Shizuku / shell / 设备管理员）"
+publish_to: 'none'
+version: 1.0.1+2
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.3.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icon/
+
+# 图标生成配置：dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  # 自适应图标（Android 8+）：前景留白，避免系统圆形遮罩裁掉边缘
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/icon.png"
+  adaptive_icon_foreground_padding: 0.18
+  min_sdk_android: 24

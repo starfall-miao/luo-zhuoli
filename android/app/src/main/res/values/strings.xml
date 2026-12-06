@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">落·卓理</string>
+    <string name="accessibility_service_description">允许「落·卓理」执行系统级操作（例如返回、锁屏）。该服务不会读取屏幕上的任何内容。</string>
+    <string name="luo_api_permission_desc">允许使用「落·卓理」提供的自定义 Shizuku 兼容 API。该权限为签名级，仅同签名应用可持有。</string>
+</resources>

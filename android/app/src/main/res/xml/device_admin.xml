@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Policies requested by 落·卓理's device administrator.
+  Kept deliberately narrow: only what the permission manager actually uses.
+-->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <!-- Lock the screen on demand -->
+        <force-lock />
+        <!-- Watch / report failed unlock attempts (informational only) -->
+        <watch-login />
+        <!-- Minimum password length / quality policies -->
+        <limit-password />
+        <!-- Allow resetting the password (used by "set password" actions) -->
+        <reset-password />
+        <!-- Factory reset / wipe (device owner only on Android 14+) -->
+        <wipe-data />
+        <!-- Disable the camera (exposed for completeness) -->
+        <disable-camera />
+        <!-- Require encrypted storage where supported -->
+        <encrypted-storage />
+    </uses-policies>
+</device-admin>

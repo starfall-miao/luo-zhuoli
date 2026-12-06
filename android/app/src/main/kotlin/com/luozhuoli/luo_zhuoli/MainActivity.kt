@@ -1,0 +1,905 @@
+package com.luozhuoli.luo_zhuoli
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.StatFs
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Base64
+import android.util.Log
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+class MainActivity : FlutterActivity() {
+
+    companion object {
+        private const val TAG = "LuoZhuoli"
+        private const val CHANNEL = "luo_zhuoli/native"
+
+        private const val REQ_OVERLAY = 4001
+        private const val REQ_DEVICE_ADMIN = 4002
+        private const val REQ_INSTALL_PACKAGE = 4003
+        private const val REQ_UNINSTALL = 4004
+
+        private const val MAGISK_MODULES_DIR = "/data/adb/modules"
+        private const val FILE_PROVIDER_SUFFIX = ".fileprovider"
+
+        private val IO_EXECUTOR: ExecutorService = Executors.newCachedThreadPool { r ->
+            Thread(r, "luo-zhuoli-io").apply { isDaemon = true }
+        }
+
+        private val NOT_IMPLEMENTED = Any()
+    }
+
+    private var channel: MethodChannel? = null
+
+    // ------------------------------------------------------------------
+    // Flutter glue
+    // ------------------------------------------------------------------
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        channel?.setMethodCallHandler { call, result ->
+            handleMethodCall(call, result)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        channel?.setMethodCallHandler(null)
+        channel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ShizukuHelper.init(this)
+        // 初始化自定义 Shizuku 兼容/拦截层（恢复持久化策略）。
+        ShizukuCompat.init(this)
+    }
+
+    // ------------------------------------------------------------------
+    // Dispatch
+    // ------------------------------------------------------------------
+
+    private fun handleMethodCall(call: MethodCall, rawResult: MethodChannel.Result?) {
+        val result = rawResult ?: return
+        val name = call.method
+        val args = (call.arguments as? Map<*, *>) ?: emptyMap<Any, Any>()
+
+        // Calls that must run on the UI thread / start an activity.
+        when (name) {
+            "requestOverlayPermission" -> {
+                safeBool { requestOverlayPermission() }
+                result.success(null)
+                return
+            }
+            "openAccessibilitySettings" -> {
+                safeBool { openAccessibilitySettings() }
+                result.success(null)
+                return
+            }
+            "requestDeviceAdmin" -> {
+                result.success(safeBool { requestDeviceAdmin() })
+                return
+            }
+            "installApk" -> {
+                result.success(safeBool { installApk(args.string("path")) })
+                return
+            }
+        }
+
+        // Everything else may block – push it to a background thread.
+        val future = IO_EXECUTOR.submit<Any?> {
+            try {
+                when (name) {
+                    "isRootAvailable" -> safeBool { isRootAvailable() }
+                    "grantRoot" -> safeBool { grantRoot() }
+                    "shizukuInstalled" -> ShizukuCompat.isInstalled(applicationContext)
+                    "shizukuBinderAlive" -> ShizukuCompat.isBinderAlive()
+                    "shizukuCheckPermission" -> ShizukuCompat.checkSelfPermission(applicationContext)
+                    "shizukuRequestPermission" -> ShizukuCompat.requestPermission(applicationContext)
+                    "shizukuGetStrategy" -> ShizukuCompat.getStrategy()
+                    "shizukuSetStrategy" -> safeBool {
+                        ShizukuCompat.setStrategy(applicationContext, args.string("strategy") ?: "auto")
+                    }
+                    "checkOverlayPermission" -> safeBool { checkOverlayPermission() }
+                    "isAccessibilityEnabled" -> safeBool { isAccessibilityEnabled() }
+                    "isAdminActive" -> DeviceAdminHelper.isAdminActive(this)
+                    "removeDeviceAdmin" -> DeviceAdminHelper.removeAdmin(this)
+                    "lockScreen" -> DeviceAdminHelper.lockNow(this)
+                    "wipeDevice" -> DeviceAdminHelper.wipeData(this, "requested by 落·卓理")
+                    "getDeviceInfo" -> safeMap { getDeviceInfo() }
+                    "getInstalledApps" -> safeList { getInstalledApps() }
+                    "forceStopApp" -> safeBool { forceStopApp(args.string("packageName")) }
+                    "clearAppData" -> safeBool { clearAppData(args.string("packageName")) }
+                    "uninstallApp" -> safeBool { uninstallApp(args.string("packageName")) }
+                    "enableDisableApp" -> safeBool {
+                        enableDisableApp(args.string("packageName"), args.bool("enable", true))
+                    }
+                    "getAppPermissions" -> safeStringList { getAppPermissions(args.string("packageName")) }
+                    "grantPermission" -> safeBool {
+                        grantPermission(args.string("packageName"), args.string("permission"))
+                    }
+                    "revokePermission" -> safeBool {
+                        revokePermission(args.string("packageName"), args.string("permission"))
+                    }
+                    "getProp" -> getProp(args.string("key"))
+                    "setProp" -> safeBool { setProp(args.string("key"), args.string("value")) }
+                    "readFile" -> readFile(args.string("path"))
+                    "writeFile" -> safeBool { writeFile(args.string("path"), args.string("content")) }
+                    "listFiles" -> safeList { listFiles(args.string("path")) }
+                    "listMagiskModules" -> safeList { listMagiskModules() }
+                    "setMagiskModuleEnabled" -> safeBool {
+                        setMagiskModuleEnabled(args.string("id"), args.bool("enabled", true))
+                    }
+                    "runShell" -> runShell(
+                        args.string("command"),
+                        args.bool("useRoot", false),
+                        args.bool("useShizuku", false)
+                    )
+                    else -> NOT_IMPLEMENTED
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "$name failed", t)
+                null
+            }
+        }
+
+        try {
+            val value = future.get(90, TimeUnit.SECONDS)
+            if (value == NOT_IMPLEMENTED) {
+                result.notImplemented()
+            } else {
+                result.success(value)
+            }
+        } catch (e: TimeoutException) {
+            future.cancel(true)
+            Log.w(TAG, "$name timed out")
+            result.success(null)
+        } catch (t: Throwable) {
+            Log.w(TAG, "$name threw", t)
+            result.success(null)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Small helpers
+    // ------------------------------------------------------------------
+
+    private inline fun safeBool(default: Boolean = false, block: () -> Boolean): Boolean =
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w(TAG, "safeBool: ${t.message}")
+            default
+        }
+
+    private inline fun safeMap(block: () -> Map<String, String>): Map<String, String> =
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w(TAG, "safeMap: ${t.message}")
+            emptyMap()
+        }
+
+    private inline fun safeList(block: () -> List<Map<String, Any?>>): List<Map<String, Any?>> =
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w(TAG, "safeList: ${t.message}")
+            emptyList()
+        }
+
+    private inline fun safeStringList(block: () -> List<String>): List<String> =
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w(TAG, "safeStringList: ${t.message}")
+            emptyList()
+        }
+
+    private fun Map<*, *>.string(key: String): String = (this[key] as? String) ?: ""
+
+    private fun Map<*, *>.bool(key: String, default: Boolean): Boolean =
+        (this[key] as? Boolean) ?: default
+
+    // ------------------------------------------------------------------
+    // Shell execution
+    // ------------------------------------------------------------------
+
+    private fun runShell(command: String, useRoot: Boolean, useShizuku: Boolean): Map<String, String> {
+        if (command.isBlank()) {
+            return mapOf("stdout" to "", "stderr" to "empty command", "exitCode" to "-1")
+        }
+        return when {
+            useShizuku -> ShizukuCompat.runCommand(applicationContext, command).toMap()
+            useRoot -> execRoot(command).toMap()
+            else -> execPlain(command).toMap()
+        }
+    }
+
+    private fun ShizukuHelper.ShellResult.toMap(): Map<String, String> = mapOf(
+        "stdout" to stdout,
+        "stderr" to stderr,
+        "exitCode" to exitCode.toString()
+    )
+
+    private fun execPlain(command: String): ShizukuHelper.ShellResult = try {
+        val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
+        val stdout = proc.inputStream.bufferedReader().use { it.readText() }
+        val stderr = proc.errorStream.bufferedReader().use { it.readText() }
+        ShizukuHelper.ShellResult(stdout, stderr, waitForQuietly(proc))
+    } catch (t: Throwable) {
+        ShizukuHelper.ShellResult("", "exec failed: ${t.message}", -1)
+    }
+
+    private fun execRoot(command: String): ShizukuHelper.ShellResult = try {
+        val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
+        val stdout = proc.inputStream.bufferedReader().use { it.readText() }
+        val stderr = proc.errorStream.bufferedReader().use { it.readText() }
+        ShizukuHelper.ShellResult(stdout, stderr, waitForQuietly(proc))
+    } catch (t: Throwable) {
+        ShizukuHelper.ShellResult("", "su failed: ${t.message}", -1)
+    }
+
+    /**
+     * Privileged path used by the app-management / file / module features.
+     * Prefers Shizuku (no user prompt), falls back to `su`.
+     */
+    private fun execPrivileged(command: String): ShizukuHelper.ShellResult {
+        if (ShizukuCompat.hasPrivileged(applicationContext)) {
+            val r = ShizukuCompat.runCommand(applicationContext, command)
+            if (r.exitCode != -1) return r
+        }
+        if (isRootAvailable()) return execRoot(command)
+        return ShizukuHelper.ShellResult("", "no privileged provider available", -1)
+    }
+
+    private fun waitForQuietly(proc: Process): Int = try {
+        proc.waitFor()
+    } catch (t: Throwable) {
+        -1
+    }
+
+    // ------------------------------------------------------------------
+    // Root / Shizuku / overlay / accessibility
+    // ------------------------------------------------------------------
+
+    private fun isRootAvailable(): Boolean = ShizukuHelper.hasWorkingSu()
+
+    /** Runs a harmless command as root so the superuser manager shows its prompt. */
+    private fun grantRoot(): Boolean {
+        val r = execRoot("id -u")
+        return r.exitCode == 0 && r.stdout.trim() == "0"
+    }
+
+    private fun checkOverlayPermission(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.canDrawOverlays(this) else true
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun requestOverlayPermission(): Boolean {
+        if (checkOverlayPermission()) return true
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        return try {
+            startActivityForResult(intent, REQ_OVERLAY)
+            true
+        } catch (t: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
+    private fun isAccessibilityEnabled(): Boolean = try {
+        val expected = "$packageName/${LuoAccessibilityService::class.java.name}"
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: ""
+        val anyEnabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED
+        ) == "1"
+        val matched = enabled.split(":")
+            .map { it.trim() }
+            .any { it.equals(expected, ignoreCase = true) || it.endsWith("/${LuoAccessibilityService::class.java.name}") }
+        matched || (anyEnabled && LuoAccessibilityService.isRunning)
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun openAccessibilitySettings(): Boolean = try {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "accessibility settings unavailable", t)
+        false
+    }
+
+    // ------------------------------------------------------------------
+    // Device admin
+    // ------------------------------------------------------------------
+
+    private fun requestDeviceAdmin(): Boolean = try {
+        val intent = DeviceAdminHelper.requestIntent(this, "用于锁定设备、擦除数据与密码策略")
+        startActivityForResult(intent, REQ_DEVICE_ADMIN)
+        true // intent dispatched; actual grant is reflected by isAdminActive()
+    } catch (t: Throwable) {
+        Log.w(TAG, "requestDeviceAdmin failed", t)
+        false
+    }
+
+    // ------------------------------------------------------------------
+    // Device info
+    // ------------------------------------------------------------------
+
+    private fun getDeviceInfo(): Map<String, String> {
+        val map = LinkedHashMap<String, String>()
+        map["brand"] = orBlank(Build.BRAND)
+        map["model"] = orBlank(Build.MODEL)
+        map["device"] = orBlank(Build.DEVICE)
+        map["product"] = orBlank(Build.PRODUCT)
+        map["manufacturer"] = orBlank(Build.MANUFACTURER)
+        map["board"] = orBlank(Build.BOARD)
+        map["hardware"] = orBlank(Build.HARDWARE)
+        map["androidVersion"] = orBlank(Build.VERSION.RELEASE)
+        map["sdkInt"] = Build.VERSION.SDK_INT.toString()
+        map["buildId"] = orBlank(Build.ID)
+        map["display"] = orBlank(Build.DISPLAY)
+        map["fingerprint"] = orBlank(Build.FINGERPRINT)
+        map["securityPatch"] = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            orBlank(Build.VERSION.SECURITY_PATCH)
+        } else ""
+        map["bootloader"] = orBlank(Build.BOOTLOADER)
+        map["tags"] = orBlank(Build.TAGS)
+        map["type"] = orBlank(Build.TYPE)
+
+        map["kernel"] = readKernelVersion()
+        map["abi"] = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+        map["abiList"] = Build.SUPPORTED_ABIS.joinToString(", ")
+
+        val uptimeMs = SystemClock.elapsedRealtime()
+        map["uptime"] = formatDuration(uptimeMs)
+        map["uptimeMillis"] = uptimeMs.toString()
+        map["bootCount"] = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT).toString()
+        } catch (t: Throwable) {
+            ""
+        }
+
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        if (bm != null) {
+            map["batteryLevel"] = try {
+                bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString()
+            } catch (t: Throwable) {
+                "-1"
+            }
+            map["batteryTechnology"] = batteryExtra(BatteryManager.EXTRA_TECHNOLOGY)
+            val status = batteryInt(BatteryManager.EXTRA_STATUS)
+            map["isCharging"] = (
+                status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL ||
+                    batteryInt(BatteryManager.EXTRA_PLUGGED) != 0
+                ).toString()
+            map["batteryStatus"] = batteryStatusName(status)
+            map["batteryHealth"] = batteryHealthName(batteryInt(BatteryManager.EXTRA_HEALTH))
+            map["batteryVoltage"] = batteryInt(BatteryManager.EXTRA_VOLTAGE).toString()
+            map["batteryTemperature"] = batteryInt(BatteryManager.EXTRA_TEMPERATURE).toString()
+        } else {
+            map["batteryLevel"] = "-1"
+            map["batteryTechnology"] = ""
+            map["isCharging"] = "false"
+            map["batteryStatus"] = "unknown"
+            map["batteryHealth"] = "unknown"
+            map["batteryVoltage"] = ""
+            map["batteryTemperature"] = ""
+        }
+
+        try {
+            val metrics = resources.displayMetrics
+            map["screenResolution"] = "${metrics.widthPixels}x${metrics.heightPixels}"
+            map["density"] = "${metrics.density} (${metrics.densityDpi}dpi)"
+        } catch (t: Throwable) {
+            map["screenResolution"] = ""
+            map["density"] = ""
+        }
+
+        map["locale"] = Locale.getDefault().toString()
+        map["timezone"] = TimeZone.getDefault().id ?: ""
+
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        if (am != null) {
+            val mem = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mem)
+            map["totalRam"] = formatBytes(mem.totalMem)
+            map["availableRam"] = formatBytes(mem.availMem)
+            map["lowMemory"] = mem.lowMemory.toString()
+        } else {
+            map["totalRam"] = ""
+            map["availableRam"] = ""
+            map["lowMemory"] = ""
+        }
+
+        try {
+            val dir = filesDir.parentFile?.absolutePath ?: "/data/data/$packageName"
+            val stat = StatFs(dir)
+            map["totalStorage"] = formatBytes(stat.totalBytes)
+            map["availableStorage"] = formatBytes(stat.availableBytes)
+        } catch (t: Throwable) {
+            map["totalStorage"] = ""
+            map["availableStorage"] = ""
+        }
+
+        map["rootMethod"] = detectRootMethod()
+        return map
+    }
+
+    private fun orBlank(value: String?): String = value ?: ""
+
+    private fun readKernelVersion(): String {
+        try {
+            val text = File("/proc/version").readText().trim()
+            if (text.isNotEmpty()) return text.lines().first()
+        } catch (_: Throwable) {
+        }
+        return System.getProperty("os.version") ?: ""
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val totalSeconds = ms / 1000
+        val days = totalSeconds / 86400
+        val hours = (totalSeconds % 86400) / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return String.format(Locale.US, "%dd %02dh %02dm %02ds", days, hours, minutes, seconds)
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes <= 0) return "0 B"
+        val units = arrayOf("B", "KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var idx = 0
+        while (value >= 1024.0 && idx < units.size - 1) {
+            value /= 1024.0
+            idx++
+        }
+        return String.format(Locale.US, "%.2f %s", value, units[idx])
+    }
+
+    private fun batteryIntent(): Intent? = try {
+        registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun batteryInt(extra: String): Int = batteryIntent()?.getIntExtra(extra, Int.MIN_VALUE)
+        ?: Int.MIN_VALUE
+
+    private fun batteryExtra(extra: String): String = batteryIntent()?.getStringExtra(extra) ?: ""
+
+    private fun batteryStatusName(status: Int): String = when (status) {
+        BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+        BatteryManager.BATTERY_STATUS_DISCHARGING -> "discharging"
+        BatteryManager.BATTERY_STATUS_FULL -> "full"
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "not-charging"
+        else -> "unknown"
+    }
+
+    private fun batteryHealthName(health: Int): String = when (health) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "good"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "overheat"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "dead"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "over-voltage"
+        BatteryManager.BATTERY_HEALTH_COLD -> "cold"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "failure"
+        else -> "unknown"
+    }
+
+    private fun detectRootMethod(): String {
+        if (ShizukuCompat.hasPrivileged(applicationContext) &&
+            ShizukuCompat.checkSelfPermission(applicationContext) &&
+            ShizukuCompat.isBinderAlive()
+        ) return "shizuku"
+        if (isRootAvailable()) return "root"
+        return "none"
+    }
+
+    // ------------------------------------------------------------------
+    // Installed apps
+    // ------------------------------------------------------------------
+
+    private fun packageFlags(): Int {
+        var flags = PackageManager.GET_META_DATA
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            flags = flags or PackageManager.MATCH_DISABLED_COMPONENTS
+        } else {
+            @Suppress("DEPRECATION")
+            flags = flags or PackageManager.GET_DISABLED_COMPONENTS
+        }
+        return flags
+    }
+
+    private fun getInstalledApps(): List<Map<String, Any?>> {
+        val pm = packageManager
+        val packages = pm.getInstalledPackages(packageFlags()) ?: return emptyList()
+        val running = runningProcessNames()
+
+        val apps = ArrayList<Map<String, Any?>>(packages.size)
+        for (info in packages) {
+            val pkg = info.packageName ?: continue
+            val app = info.applicationInfo ?: continue
+
+            val isSystem = (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            val isUpdatedSystem =
+                (app.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+
+            val versionCode: Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+
+            val appName = try {
+                app.loadLabel(pm)?.toString() ?: pkg
+            } catch (t: Throwable) {
+                pkg
+            }
+
+            val enabled = try {
+                app.enabled
+            } catch (t: Throwable) {
+                true
+            }
+
+            apps.add(
+                linkedMapOf(
+                    "packageName" to pkg,
+                    "appName" to appName,
+                    "versionName" to (info.versionName ?: ""),
+                    "versionCode" to versionCode,
+                    "isSystem" to isSystem,
+                    "isUser" to (!isSystem || isUpdatedSystem),
+                    "installTime" to info.firstInstallTime,
+                    "updateTime" to info.lastUpdateTime,
+                    "apkPath" to (app.sourceDir ?: ""),
+                    "isRunning" to running.contains(pkg),
+                    "targetSdk" to app.targetSdkVersion,
+                    "minSdk" to app.minSdkVersion,
+                    "isDisabled" to !enabled
+                )
+            )
+        }
+        apps.sortBy { (it["appName"] as? String ?: "").lowercase(Locale.US) }
+        return apps
+    }
+
+    /** Best-effort set of package names that currently have a live process. */
+    private fun runningProcessNames(): Set<String> = try {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        am?.runningAppProcesses
+            ?.mapNotNull { proc -> proc?.packageName?.split(":")?.firstOrNull() }
+            ?.toSet()
+            ?: emptySet()
+    } catch (t: Throwable) {
+        emptySet()
+    }
+
+    // ------------------------------------------------------------------
+    // App operations (privileged)
+    // ------------------------------------------------------------------
+
+    private fun forceStopApp(packageName: String): Boolean {
+        if (packageName.isBlank() || packageName == this.packageName) return false
+        return execPrivileged("am force-stop '$packageName'").exitCode == 0
+    }
+
+    private fun clearAppData(packageName: String): Boolean {
+        if (packageName.isBlank() || packageName == this.packageName) return false
+        return execPrivileged("pm clear '$packageName'").exitCode == 0
+    }
+
+    private fun uninstallApp(packageName: String): Boolean {
+        if (packageName.isBlank() || packageName == this.packageName) return false
+
+        // Preferred: privileged `pm uninstall` – silent and verifiable.
+        if (execPrivileged("pm uninstall '$packageName'").exitCode == 0) return true
+
+        // Fallback: hand off to the system uninstaller UI.
+        return try {
+            val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivityForResult(intent, REQ_UNINSTALL)
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "uninstall fallback failed", t)
+            false
+        }
+    }
+
+    private fun installApk(path: String): Boolean {
+        if (path.isBlank()) return false
+        val file = File(path)
+        if (!file.exists() || !file.canRead()) return false
+        return try {
+            val uri: Uri = FileProvider.getUriForFile(
+                this, "$packageName$FILE_PROVIDER_SUFFIX", file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            if (packageManager.queryIntentActivities(intent, 0).isEmpty()) return false
+            startActivityForResult(intent, REQ_INSTALL_PACKAGE)
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "installApk failed", t)
+            false
+        }
+    }
+
+    private fun enableDisableApp(packageName: String, enable: Boolean): Boolean {
+        if (packageName.isBlank()) return false
+        val cmd = if (enable) "pm enable '$packageName'" else "pm disable-user --user 0 '$packageName'"
+        if (execPrivileged(cmd).exitCode == 0) return true
+        return if (enable) {
+            execPrivileged("cmd package enable '$packageName'").exitCode == 0
+        } else {
+            execPrivileged("cmd package disable-user --user 0 '$packageName'").exitCode == 0
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Permissions
+    // ------------------------------------------------------------------
+
+    private fun getAppPermissions(packageName: String): List<String> {
+        if (packageName.isBlank()) return emptyList()
+        return try {
+            val pm = packageManager
+            val info: PackageInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(
+                        (PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA).toLong()
+                    )
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            }
+            info?.requestedPermissions?.filterNotNull()?.distinct() ?: emptyList()
+        } catch (t: Throwable) {
+            Log.w(TAG, "getAppPermissions failed", t)
+            emptyList()
+        }
+    }
+
+    private fun grantPermission(packageName: String, permission: String): Boolean {
+        if (packageName.isBlank() || permission.isBlank()) return false
+        if (execPrivileged("pm grant '$packageName' '$permission'").exitCode == 0) return true
+        return execPrivileged("cmd package grant '$packageName' '$permission'").exitCode == 0
+    }
+
+    private fun revokePermission(packageName: String, permission: String): Boolean {
+        if (packageName.isBlank() || permission.isBlank()) return false
+        if (execPrivileged("pm revoke '$packageName' '$permission'").exitCode == 0) return true
+        return execPrivileged("cmd package revoke '$packageName' '$permission'").exitCode == 0
+    }
+
+    // ------------------------------------------------------------------
+    // Props / files
+    // ------------------------------------------------------------------
+
+    private fun getProp(key: String): String {
+        if (key.isBlank()) return ""
+        // System properties are world-readable – no privilege needed.
+        return try {
+            val proc = Runtime.getRuntime().exec(arrayOf("getprop", key))
+            val out = proc.inputStream.bufferedReader().use { it.readText().trim() }
+            proc.errorStream.bufferedReader().use { it.readText() }
+            waitForQuietly(proc)
+            out
+        } catch (t: Throwable) {
+            Log.w(TAG, "getProp failed", t)
+            ""
+        }
+    }
+
+    private fun setProp(key: String, value: String): Boolean {
+        if (key.isBlank()) return false
+        return execPrivileged("setprop '$key' '$value'").exitCode == 0
+    }
+
+    private fun readFile(path: String): String {
+        if (path.isBlank()) return ""
+        // Fast path – world-readable files and our own data dir.
+        try {
+            val f = File(path)
+            if (f.exists() && f.isFile && f.canRead()) return f.readText()
+        } catch (_: Throwable) {
+        }
+        // Privileged fallback: base64 keeps binary / odd bytes intact.
+        val r = execPrivileged("cat '${shellQuote(path)}' | base64")
+        if (r.exitCode == 0 && r.stdout.isNotBlank()) {
+            return try {
+                String(Base64.decode(r.stdout.trim(), Base64.DEFAULT))
+            } catch (t: Throwable) {
+                r.stdout
+            }
+        }
+        val plain = execPlain("cat '${shellQuote(path)}'")
+        return if (plain.exitCode == 0) plain.stdout else ""
+    }
+
+    private fun writeFile(path: String, content: String): Boolean {
+        if (path.isBlank()) return false
+        // Fast path.
+        try {
+            val f = File(path)
+            f.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
+            if (f.parentFile?.canWrite() == true) {
+                f.writeText(content)
+                return true
+            }
+        } catch (_: Throwable) {
+        }
+        // Privileged fallback: pipe base64 through `base64 -d`.
+        val b64 = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        return execPrivileged("printf '%s' '$b64' | base64 -d > '${shellQuote(path)}'").exitCode == 0
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun listFiles(path: String): List<Map<String, Any?>> {
+        if (path.isBlank()) return emptyList()
+        val dir = File(path)
+        val entries = dir.listFiles()
+        if (entries != null) {
+            return entries.map { file ->
+                linkedMapOf<String, Any?>(
+                    "name" to file.name,
+                    "path" to file.absolutePath,
+                    "isDirectory" to file.isDirectory,
+                    "size" to file.length(),
+                    "lastModified" to file.lastModified(),
+                    "permissions" to filePermissions(file)
+                )
+            }.sortedWith(
+                compareByDescending<Map<String, Any?>> { it["isDirectory"] == true }
+                    .thenBy { (it["name"] as? String ?: "").lowercase(Locale.US) }
+            )
+        }
+        // Unreadable directory – needs root / Shizuku.
+        val r = execPrivileged("ls -la --time-style=+%s ${shellQuote(path)} 2>/dev/null || ls -la ${shellQuote(path)}")
+        if (r.exitCode != 0) return emptyList()
+        return parseLsOutput(r.stdout, path)
+    }
+
+    private fun filePermissions(file: File): String = try {
+        buildString {
+            append(if (file.isDirectory) 'd' else '-')
+            append(if (file.canRead()) 'r' else '-')
+            append(if (file.canWrite()) 'w' else '-')
+            append(if (file.canExecute()) 'x' else '-')
+        }
+    } catch (t: Throwable) {
+        ""
+    }
+
+    private fun parseLsOutput(output: String, basePath: String): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        val separator = if (basePath.endsWith("/")) "" else "/"
+        for (line in output.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("total ")) continue
+            val parts = trimmed.split(Regex("\\s+"), limit = 9)
+            if (parts.size < 9) continue
+            val perms = parts[0]
+            val name = parts[8]
+            if (name == "." || name == "..") continue
+            out.add(
+                linkedMapOf<String, Any?>(
+                    "name" to name,
+                    "path" to basePath + separator + name,
+                    "isDirectory" to perms.startsWith("d"),
+                    "size" to (parts[4].toLongOrNull() ?: 0L),
+                    "lastModified" to (parts[5].toLongOrNull() ?: 0L) * 1000L,
+                    "permissions" to perms
+                )
+            )
+        }
+        return out
+    }
+
+    private fun pathExists(path: String): Boolean {
+        val r = execPrivileged("test -e ${shellQuote(path)} && echo __LUO_EXISTS__")
+        return r.exitCode == 0 && r.stdout.contains("__LUO_EXISTS__")
+    }
+
+    // ------------------------------------------------------------------
+    // Magisk modules
+    // ------------------------------------------------------------------
+
+    private fun listMagiskModules(): List<Map<String, Any?>> {
+        val r = execPrivileged("ls -1 ${shellQuote(MAGISK_MODULES_DIR)} 2>/dev/null")
+        val ids = r.stdout.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (ids.isEmpty()) return emptyList()
+
+        val modules = ArrayList<Map<String, Any?>>(ids.size)
+        for (id in ids) {
+            if (id.contains('/') || id.contains("..")) continue
+            val dir = "$MAGISK_MODULES_DIR/$id"
+            if (!pathExists(dir)) continue
+            val prop = parseProp(execPrivileged("cat ${shellQuote("$dir/module.prop")} 2>/dev/null").stdout)
+            val disabled = pathExists("$dir/disable")
+            val markedForDelete = pathExists("$dir/remove")
+            modules.add(
+                linkedMapOf<String, Any?>(
+                    "id" to id,
+                    "name" to (prop["name"] ?: id),
+                    "version" to (prop["version"] ?: prop["versionCode"] ?: ""),
+                    "author" to (prop["author"] ?: ""),
+                    "description" to (prop["description"] ?: ""),
+                    "enabled" to (!disabled && !markedForDelete),
+                    "willBeRemovedOnReboot" to markedForDelete,
+                    "path" to dir
+                )
+            )
+        }
+        modules.sortBy { (it["name"] as? String ?: "").lowercase(Locale.US) }
+        return modules
+    }
+
+    private fun parseProp(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val map = HashMap<String, String>()
+        for (line in raw.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val idx = trimmed.indexOf('=')
+            if (idx <= 0) continue
+            map[trimmed.substring(0, idx).trim()] = trimmed.substring(idx + 1).trim()
+        }
+        return map
+    }
+
+    private fun setMagiskModuleEnabled(id: String, enabled: Boolean): Boolean {
+        if (id.isBlank() || id.contains('/') || id.contains("..")) return false
+        val disableFile = "$MAGISK_MODULES_DIR/$id/disable"
+        val removeFile = "$MAGISK_MODULES_DIR/$id/remove"
+        return if (enabled) {
+            // Clear both markers so a scheduled removal is cancelled too.
+            execPrivileged("rm -f ${shellQuote(disableFile)} ${shellQuote(removeFile)}").exitCode == 0
+        } else {
+            execPrivileged("touch ${shellQuote(disableFile)}").exitCode == 0
+        }
+    }
+}
