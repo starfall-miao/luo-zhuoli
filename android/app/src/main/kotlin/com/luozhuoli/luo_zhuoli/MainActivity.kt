@@ -605,7 +605,7 @@ class MainActivity : FlutterActivity() {
     private fun runningProcessNames(): Set<String> = try {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         am?.runningAppProcesses
-            ?.mapNotNull { proc -> proc?.packageName?.split(":")?.firstOrNull() }
+            ?.mapNotNull { proc -> proc?.processName?.split(":")?.firstOrNull() }
             ?.toSet()
             ?: emptySet()
     } catch (t: Throwable) {

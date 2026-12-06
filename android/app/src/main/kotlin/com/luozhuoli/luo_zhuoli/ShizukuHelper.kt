@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
@@ -108,8 +109,9 @@ object ShizukuHelper {
     }
 
     private fun readRemoteProcess(proc: moe.shizuku.server.IRemoteProcess): ShellResult {
-        val stdout = drain(proc.inputStream)
-        val stderr = drain(proc.errorStream)
+        // IRemoteProcess 的流是 ParcelFileDescriptor，需包装成 InputStream 再读取。
+        val stdout = drain(ParcelFileDescriptor.AutoCloseInputStream(proc.inputStream))
+        val stderr = drain(ParcelFileDescriptor.AutoCloseInputStream(proc.errorStream))
         val code = try {
             proc.waitFor()
         } catch (t: Throwable) {

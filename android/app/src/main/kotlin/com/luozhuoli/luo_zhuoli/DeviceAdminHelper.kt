@@ -98,7 +98,7 @@ object DeviceAdminHelper {
             ?: return -1
         if (!dpm.isAdminActive(componentName(context))) return -1
         dpm.setPasswordMinimumLength(componentName(context), length.coerceIn(0, 16))
-        dpm.passwordMinimumLength  // read-back so callers know the effective value
+        length.coerceIn(0, 16)  // 生效值（passwordMinimumLength getter 在 API 31+ 已移除）
     } catch (t: Throwable) {
         -1
     }
