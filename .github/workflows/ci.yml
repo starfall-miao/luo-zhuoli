@@ -99,8 +99,9 @@ jobs:
           LC_ALL: C.UTF-8
         run: |
           mkdir -p dist
+          # GitHub Release 附件不支持中文文件名（会静默剥离），故用 ASCII 名。
           cp build/app/outputs/flutter-apk/app-release.apk \
-             "dist/落·卓理-v${{ steps.ver.outputs.version }}.apk"
+             "dist/luo-zhuoli-v${{ steps.ver.outputs.version }}.apk"
           ls -1 dist/
       - name: 创建 GitHub Release 并上传 APK
         uses: softprops/action-gh-release@v2
