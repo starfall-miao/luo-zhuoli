@@ -34,13 +34,20 @@ class ShizukuApiProvider : ContentProvider() {
     }
 
     /**
-     * binder 交换入口：调用方以 [ShizukuApiConfig.METHOD_GET_BINDER] 调用 call()，
-     * 返回携带自定义 API binder 的 Bundle（key 见 [ShizukuApiConfig.EXTRA_BINDER]）。
+     * 自定义 API 执行入口：调用方以 [ShizukuApiConfig.METHOD_EXEC] 调用 call()，
+     * extras 携带待执行命令（key 见 [ShizukuApiConfig.EXTRA_COMMAND]），
+     * 返回携带 stdout/stderr/exitCode 的 Bundle。所有请求在此进入 [LuoApiServiceImpl]
+     * 统一按策略拦截/路由（binder 版已废弃，改进程内直接调用以规避 AIDL 跨包生成问题）。
      */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = try {
-        if (method == ShizukuApiConfig.METHOD_GET_BINDER) {
-            val service = ShizukuCompat.customApiBinder()
-            Bundle().apply { putBinder(ShizukuApiConfig.EXTRA_BINDER, service.asBinder()) }
+        if (method == ShizukuApiConfig.METHOD_EXEC) {
+            val command = arg ?: extras?.getString(ShizukuApiConfig.EXTRA_COMMAND) ?: ""
+            val out = ShizukuCompat.customApiBinder().exec(command)
+            Bundle().apply {
+                putString(ShizukuApiConfig.EXTRA_STDOUT, out.getOrElse(0) { "" })
+                putString(ShizukuApiConfig.EXTRA_STDERR, out.getOrElse(1) { "" })
+                putString(ShizukuApiConfig.EXTRA_EXIT_CODE, out.getOrElse(2) { "-1" })
+            }
         } else {
             null
         }

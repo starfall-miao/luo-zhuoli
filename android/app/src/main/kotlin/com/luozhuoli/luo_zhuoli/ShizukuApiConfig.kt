@@ -26,11 +26,20 @@ object ShizukuApiConfig {
     /** 自定义 API 版本。 */
     const val API_VERSION = 1
 
-    /** provider 的 binder 交换 method 名（自带本应用命名空间，不与官方撞车）。 */
-    const val METHOD_GET_BINDER = "com.luozhuoli.api.GET_BINDER"
+    /** provider 的执行入口 method 名（自带本应用命名空间，不与官方撞车）。 */
+    const val METHOD_EXEC = "com.luozhuoli.api.EXEC"
 
-    /** binder 在返回 Bundle 里的 key。 */
-    const val EXTRA_BINDER = "com.luozhuoli.api.extra.BINDER"
+    /** call() 入参命令 key。 */
+    const val EXTRA_COMMAND = "com.luozhuoli.api.extra.COMMAND"
+
+    /** call() 返回 stdout key。 */
+    const val EXTRA_STDOUT = "com.luozhuoli.api.extra.STDOUT"
+
+    /** call() 返回 stderr key。 */
+    const val EXTRA_STDERR = "com.luozhuoli.api.extra.STDERR"
+
+    /** call() 返回 exitCode key。 */
+    const val EXTRA_EXIT_CODE = "com.luozhuoli.api.extra.EXIT_CODE"
 
     /** 由 applicationId 拼出最终 authority。 */
     @JvmStatic

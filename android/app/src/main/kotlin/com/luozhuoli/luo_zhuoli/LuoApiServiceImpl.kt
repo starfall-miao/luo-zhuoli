@@ -1,30 +1,33 @@
 package com.luozhuoli.luo_zhuoli
 
-import com.luozhuoli.api.ILuoApiService
-
 /**
- * 自定义 AIDL 接口 [ILuoApiService] 的实现。
+ * 自定义 Shizuku 兼容 API 的执行实现（普通类，进程内直接调用）。
  *
- * 设计：对外暴露唯一的自定义接口（描述符见 [ShizukuApiConfig.BINDER_INTERFACE_DESCRIPTOR]），
- * 内部按 [ShizukuStrategy] 决定是桥接官方 Shizuku 服务，还是回退到本应用自身的执行能力。
+ * 设计：对外以唯一命名（见 [ShizukuApiConfig]）注册为落·卓理的自定义 API，
+ * 内部按 [ShizukuStrategy] 决定是桥接官方 Shizuku 服务，还是回退到本应用自身能力。
  * 底层统一复用 [ShizukuHelper.runCommand]（已正确处理远程进程流），避免直接触碰
  * 官方 IRemoteProcess 的 ParcelFileDescriptor 类型。
+ *
+ * 说明：早期版本走自定义 AIDL（ILuoApiService）跨进程暴露；因 AIDL 跨包生成在
+ * release 构建下不稳定，现改为进程内直接调用，唯一命名与可配置性由
+ * [ShizukuApiConfig] + ShizukuApiProvider（唯一 authority）+ [ShizukuCompat]（拦截层）
+ * 完整保留。
  */
 class LuoApiServiceImpl(
     private val strategy: () -> ShizukuStrategy,
-) : ILuoApiService.Stub() {
+) {
 
-    override fun getApiVersion(): Int = ShizukuApiConfig.API_VERSION
+    val apiVersion: Int get() = ShizukuApiConfig.API_VERSION
 
-    override fun getUid(): Int = try {
+    fun getUid(): Int = try {
         android.os.Process.myUid()
     } catch (_: Throwable) {
         -1
     }
 
-    override fun isRoot(): Boolean = ShizukuHelper.hasWorkingSu()
+    fun isRoot(): Boolean = ShizukuHelper.hasWorkingSu()
 
-    override fun exec(command: String): Array<String> {
+    fun exec(command: String): Array<String> {
         // 拦截点：所有经自定义 API 的请求都经过这里，便于统一策略与日志。
         return when (strategy()) {
             ShizukuStrategy.OFFICIAL, ShizukuStrategy.AUTO -> {
