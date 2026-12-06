@@ -31,8 +31,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // 底部导航 5 个入口存在
-    expect(find.text('概览'), findsOneWidget);
+    // 底部导航 5 个入口存在（'概览' 同时出现在 AppBar 标题，故用 findsWidgets）
+    expect(find.text('概览'), findsWidgets);
     expect(find.text('应用'), findsOneWidget);
     expect(find.text('终端'), findsOneWidget);
     expect(find.text('设备'), findsOneWidget);
