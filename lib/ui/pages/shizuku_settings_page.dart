@@ -68,16 +68,22 @@ class _ShizukuSettingsPageState extends State<ShizukuSettingsPage> {
           ),
         ),
         const SizedBox(height: 8),
-        ..._options.map((o) {
-          return RadioListTile<String>(
-            value: o.$1,
-            groupValue: _strategy,
-            onChanged: (v) => v == null ? null : _set(v),
-            title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(o.$3),
-            activeColor: Theme.of(context).colorScheme.primary,
-          );
-        }),
+        RadioGroup<String>(
+          groupValue: _strategy,
+          onChanged: (v) {
+            if (v != null) _set(v);
+          },
+          child: Column(
+            children: _options.map((o) {
+              return RadioListTile<String>(
+                value: o.$1,
+                title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(o.$3),
+                activeColor: Theme.of(context).colorScheme.primary,
+              );
+            }).toList(),
+          ),
+        ),
         const Divider(height: 24),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
