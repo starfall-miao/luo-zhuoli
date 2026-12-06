@@ -94,10 +94,14 @@ jobs:
       - name: 构建 Release APK
         run: flutter build apk --release
       - name: 重命名 APK（带版本号）
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
              "dist/落·卓理-v${{ steps.ver.outputs.version }}.apk"
+          ls -1 dist/
       - name: 创建 GitHub Release 并上传 APK
         uses: softprops/action-gh-release@v2
         with:
