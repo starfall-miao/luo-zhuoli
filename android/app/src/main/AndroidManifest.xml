@@ -11,6 +11,16 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- ============================================================ -->
+    <!-- Storage（文件管理器 / APK 提取工具）                         -->
+    <!-- ============================================================ -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <!-- ============================================================ -->
     <!-- UI / services                                                -->
     <!-- ============================================================ -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

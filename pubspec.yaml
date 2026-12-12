@@ -1,7 +1,7 @@
 name: luo_zhuoli
 description: "落·卓理 — 专业安卓高级权限管理器（root / Shizuku / shell / 设备管理员）"
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: ^3.13.7
@@ -11,6 +11,11 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.3.4
+  # 工具箱依赖
+  crypto: ^3.0.3
+  qr_flutter: ^4.1.0
+  image: ^4.3.0
+  file_picker: ^8.0.0
 
 dev_dependencies:
   flutter_test:

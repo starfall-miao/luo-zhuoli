@@ -4,20 +4,34 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Base64
+import android.util.DisplayMetrics
 import android.util.Log
+import android.view.Display
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -33,6 +47,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val TAG = "LuoZhuoli"
         private const val CHANNEL = "luo_zhuoli/native"
+        private const val SENSOR_CHANNEL = "luo_zhuoli/sensors"
 
         private const val REQ_OVERLAY = 4001
         private const val REQ_DEVICE_ADMIN = 4002
@@ -61,6 +76,8 @@ class MainActivity : FlutterActivity() {
         channel?.setMethodCallHandler { call, result ->
             handleMethodCall(call, result)
         }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, SENSOR_CHANNEL)
+            .setStreamHandler(SensorStreamHandler())
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -103,6 +120,16 @@ class MainActivity : FlutterActivity() {
             }
             "installApk" -> {
                 result.success(safeBool { installApk(args.string("path")) })
+                return
+            }
+            "setFlashlight" -> {
+                // CameraManager.setTorchMode 需在主线程调用
+                result.success(safeBool { setFlashlight(args.bool("on", false)) })
+                return
+            }
+            "requestAllFilesAccess" -> {
+                // 跳系统设置页，需在主线程
+                result.success(safeBool { requestAllFilesAccess() })
                 return
             }
         }
@@ -151,6 +178,22 @@ class MainActivity : FlutterActivity() {
                     "setMagiskModuleEnabled" -> safeBool {
                         setMagiskModuleEnabled(args.string("id"), args.bool("enabled", true))
                     }
+                    // ---- 工具箱：传感器 / 电池 / 振动 / 屏幕 / 文件操作 ----
+                    "getSensorList" -> getSensorList()
+                    "getBatteryInfo" -> getBatteryInfo()
+                    "vibrate" -> vibrate(
+                        (call.argument<Int>("ms") ?: 0).toLong(),
+                        call.argument<Int>("amplitude") ?: -1
+                    )
+                    "getScreenInfo" -> getScreenInfo()
+                    "isAllFilesAccess" -> isAllFilesAccess()
+                    "getDefaultStorageRoot" -> getDefaultStorageRoot()
+                    "mkdirAt" -> safeBool { mkdirAt(args.string("path")) }
+                    "renamePath" -> safeBool { renamePath(args.string("path"), args.string("newPath")) }
+                    "deletePath" -> safeBool { deletePath(args.string("path")) }
+                    "copyPath" -> safeBool { copyPath(args.string("src"), args.string("dst")) }
+                    "movePath" -> safeBool { movePath(args.string("src"), args.string("dst")) }
+                    "extractApk" -> extractApk(args.string("packageName"))
                     "runShell" -> runShell(
                         args.string("command"),
                         args.bool("useRoot", false),
@@ -901,5 +944,341 @@ class MainActivity : FlutterActivity() {
         } else {
             execPrivileged("touch ${shellQuote(disableFile)}").exitCode == 0
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 工具箱：传感器 / 电池 / 手电筒 / 振动 / 屏幕
+    // ------------------------------------------------------------------
+
+    private fun getSensorList(): List<Map<String, Any?>> = try {
+        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sm.getSensorList(Sensor.TYPE_ALL).map { s ->
+            linkedMapOf<String, Any?>(
+                "name" to s.name,
+                "stringType" to s.stringType,
+                "vendor" to s.vendor,
+                "version" to s.version,
+                "power" to s.power,
+                "resolution" to s.resolution,
+                "maxRange" to s.maximumRange,
+                "minDelay" to s.minDelay,
+                "streamKey" to when (s.type) {
+                    Sensor.TYPE_ACCELEROMETER -> "accelerometer"
+                    Sensor.TYPE_MAGNETIC_FIELD -> "magnetic"
+                    Sensor.TYPE_GYROSCOPE -> "gyroscope"
+                    Sensor.TYPE_LIGHT -> "light"
+                    Sensor.TYPE_PRESSURE -> "pressure"
+                    Sensor.TYPE_PROXIMITY -> "proximity"
+                    else -> null
+                }
+            )
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "getSensorList failed", t)
+        emptyList()
+    }
+
+    private fun getBatteryInfo(): Map<String, Any?> = try {
+        val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+        val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        linkedMapOf<String, Any?>(
+            "level" to (intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1),
+            "status" to (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1),
+            "health" to (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1),
+            "plugged" to (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0),
+            "voltage" to if (voltage <= 0) null else voltage,
+            "temperature" to if (temp == Int.MIN_VALUE) null else temp,
+            "technology" to (intent?.getExtra(BatteryManager.EXTRA_TECHNOLOGY)?.toString() ?: "未知"),
+            "capacity" to bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        )
+    } catch (t: Throwable) {
+        Log.w(TAG, "getBatteryInfo failed", t)
+        emptyMap()
+    }
+
+    private fun setFlashlight(on: Boolean): Boolean = try {
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = cm.cameraIdList.firstOrNull {
+            cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        if (id == null) {
+            false
+        } else {
+            cm.setTorchMode(id, on)
+            true
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "setFlashlight failed", t)
+        false
+    }
+
+    private fun vibrate(ms: Long, amplitude: Int): Boolean = try {
+        val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(
+                    ms,
+                    if (amplitude in 1..255) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+                )
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(ms)
+        }
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "vibrate failed", t)
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getScreenInfo(): Map<String, Any?> = try {
+        val dm = DisplayMetrics()
+        val display: Display? = if (Build.VERSION.SDK_INT >= 30) {
+            this.display
+        } else {
+            windowManager.defaultDisplay
+        }
+        display?.getRealMetrics(dm)
+        linkedMapOf<String, Any?>(
+            "widthPx" to dm.widthPixels,
+            "heightPx" to dm.heightPixels,
+            "xdpi" to dm.xdpi,
+            "ydpi" to dm.ydpi,
+            "densityDpi" to dm.densityDpi,
+            "refreshRate" to (display?.refreshRate ?: 0f),
+            "physicalWidthMm" to if (dm.xdpi > 0) dm.widthPixels * 25.4f / dm.xdpi else 0f,
+            "physicalHeightMm" to if (dm.ydpi > 0) dm.heightPixels * 25.4f / dm.ydpi else 0f
+        )
+    } catch (t: Throwable) {
+        Log.w(TAG, "getScreenInfo failed", t)
+        emptyMap()
+    }
+
+    /**
+     * 传感器实时数据流：listen 参数为传感器标识字符串，
+     * 返回各轴数值（orientation 为 [方位角, 俯仰, 横滚] 角度制）。
+     */
+    private inner class SensorStreamHandler : EventChannel.StreamHandler {
+
+        private var listener: SensorEventListener? = null
+
+        override fun onListen(args: Any?, events: EventChannel.EventSink) {
+            val key = args as? String
+            val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            when (key) {
+                "accelerometer", "magnetic", "gyroscope", "light", "pressure", "proximity" -> {
+                    val type = when (key) {
+                        "accelerometer" -> Sensor.TYPE_ACCELEROMETER
+                        "magnetic" -> Sensor.TYPE_MAGNETIC_FIELD
+                        "gyroscope" -> Sensor.TYPE_GYROSCOPE
+                        "light" -> Sensor.TYPE_LIGHT
+                        "pressure" -> Sensor.TYPE_PRESSURE
+                        else -> Sensor.TYPE_PROXIMITY
+                    }
+                    val sensor = sm.getDefaultSensor(type)
+                    if (sensor == null) {
+                        events.error("NO_SENSOR", "传感器不可用", null)
+                        return
+                    }
+                    val l = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent) {
+                            events.success(event.values.toList())
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
+                    listener = l
+                }
+                "orientation" -> {
+                    val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    val mag = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+                    if (accel == null || mag == null) {
+                        events.error("NO_SENSOR", "缺少加速度计或磁力计", null)
+                        return
+                    }
+                    val acc = FloatArray(3)
+                    val magV = FloatArray(3)
+                    val rotation = FloatArray(9)
+                    val orientation = FloatArray(3)
+                    var hasAcc = false
+                    var hasMag = false
+                    val l = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent) {
+                            when (event.sensor.type) {
+                                Sensor.TYPE_ACCELEROMETER -> {
+                                    System.arraycopy(event.values, 0, acc, 0, 3)
+                                    hasAcc = true
+                                }
+
+                                Sensor.TYPE_MAGNETIC_FIELD -> {
+                                    System.arraycopy(event.values, 0, magV, 0, 3)
+                                    hasMag = true
+                                }
+                            }
+                            if (hasAcc && hasMag) {
+                                if (SensorManager.getRotationMatrix(rotation, null, acc, magV)) {
+                                    SensorManager.getOrientation(rotation, orientation)
+                                    events.success(
+                                        listOf(
+                                            Math.toDegrees(orientation[0].toDouble()),
+                                            Math.toDegrees(orientation[1].toDouble()),
+                                            Math.toDegrees(orientation[2].toDouble())
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    sm.registerListener(l, accel, SensorManager.SENSOR_DELAY_GAME)
+                    sm.registerListener(l, mag, SensorManager.SENSOR_DELAY_GAME)
+                    listener = l
+                }
+                else -> events.error("BAD_KEY", "未知传感器标识：$key", null)
+            }
+        }
+
+        override fun onCancel(arguments: Any?) {
+            val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            listener?.let { sm.unregisterListener(it) }
+            listener = null
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 工具箱：存储授权 / 文件操作 / APK 提取
+    // ------------------------------------------------------------------
+
+    private fun isAllFilesAccess(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Environment.isExternalStorageManager()
+        } else {
+            @Suppress("DEPRECATION")
+            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun requestAllFilesAccess(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 30) {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+            true
+        } else {
+            false
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "requestAllFilesAccess failed", t)
+        false
+    }
+
+    private fun getDefaultStorageRoot(): String = try {
+        // getExternalFilesDir = /storage/emulated/0/Android/data/<pkg>/files → 上溯 4 级
+        var dir: File? = getExternalFilesDir(null)
+        repeat(4) { dir = dir?.parentFile }
+        dir?.absolutePath ?: "/storage/emulated/0"
+    } catch (t: Throwable) {
+        "/storage/emulated/0"
+    }
+
+    private fun mkdirAt(path: String): Boolean = try {
+        val f = File(path)
+        f.isDirectory || f.mkdirs()
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun renamePath(path: String, newPath: String): Boolean = try {
+        File(path).renameTo(File(newPath))
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun deleteRecursive(file: File) {
+        if (file.isDirectory) {
+            file.listFiles()?.forEach { deleteRecursive(it) }
+        }
+        file.delete()
+    }
+
+    private fun deletePath(path: String): Boolean = try {
+        val f = File(path)
+        deleteRecursive(f)
+        !f.exists()
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun copyDir(src: File, dst: File): Boolean = try {
+        dst.mkdirs()
+        src.listFiles()?.forEach { child ->
+            if (child.isDirectory) {
+                copyDir(child, File(dst, child.name))
+            } else {
+                child.copyTo(File(dst, child.name), overwrite = true)
+            }
+        }
+        true
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun copyPath(src: String, dst: String): Boolean = try {
+        val s = File(src)
+        val d = File(dst)
+        if (s.isDirectory) {
+            copyDir(s, d)
+        } else {
+            d.parentFile?.mkdirs()
+            s.copyTo(d, overwrite = true)
+            true
+        }
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun movePath(src: String, dst: String): Boolean = try {
+        val s = File(src)
+        val d = File(dst)
+        d.parentFile?.mkdirs()
+        if (s.renameTo(d)) {
+            true
+        } else {
+            copyPath(src, dst) && deletePath(src)
+        }
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun extractApk(pkg: String): String = try {
+        val info: ApplicationInfo = packageManager.getApplicationInfo(pkg, 0)
+        val version = try {
+            packageManager.getPackageInfo(pkg, 0).versionName ?: "unknown"
+        } catch (_: Throwable) {
+            "unknown"
+        }
+        val src = File(info.sourceDir)
+        val dir = File(getExternalFilesDir(null), "APKs").apply { mkdirs() }
+        val dst = File(dir, "${pkg}_${version}.apk")
+        src.copyTo(dst, overwrite = true)
+        dst.absolutePath
+    } catch (t: Throwable) {
+        Log.w(TAG, "extractApk failed", t)
+        ""
     }
 }

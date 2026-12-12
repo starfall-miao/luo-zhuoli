@@ -317,4 +317,131 @@ class NativeBridge {
       return false;
     }
   }
+
+  // ---- 工具箱：传感器 / 电池 / 手电筒 / 振动 / 屏幕 ----
+
+  /// 传感器实时数据流。[key] 见原生层支持的传感器标识。
+  static const EventChannel _sensorChannel = EventChannel('luo_zhuoli/sensors');
+
+  Stream<List<double>> sensorStream(String key) {
+    return _sensorChannel
+        .receiveBroadcastStream(key)
+        .map((e) => (e as List<Object?>).map((v) => (v as num).toDouble()).toList());
+  }
+
+  Future<List<Map<String, Object?>>> getSensorList() async {
+    try {
+      final res = await _invoke<List<Object?>>('getSensorList');
+      return res?.whereType<Map<Object?, Object?>>().map((e) => Map<String, Object?>.from(e)).toList() ?? [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, Object?>> getBatteryInfo() async {
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('getBatteryInfo');
+      return res?.map((k, v) => MapEntry(k.toString(), v)) ?? {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<bool> setFlashlight(bool on) async {
+    try {
+      return await _invoke<bool>('setFlashlight', {'on': on}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> vibrate(int ms, {int amplitude = -1}) async {
+    try {
+      return await _invoke<bool>('vibrate', {'ms': ms, 'amplitude': amplitude}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, Object?>> getScreenInfo() async {
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('getScreenInfo');
+      return res?.map((k, v) => MapEntry(k.toString(), v)) ?? {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // ---- 工具箱：存储授权 / 文件操作 / APK 提取 ----
+
+  Future<bool> isAllFilesAccess() async {
+    try {
+      return await _invoke<bool>('isAllFilesAccess') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> requestAllFilesAccess() async {
+    try {
+      await _invoke<void>('requestAllFilesAccess');
+    } catch (_) {}
+  }
+
+  Future<String> getDefaultStorageRoot() async {
+    try {
+      return await _invoke<String>('getDefaultStorageRoot') ?? '/storage/emulated/0';
+    } catch (_) {
+      return '/storage/emulated/0';
+    }
+  }
+
+  Future<bool> mkdirAt(String path) async {
+    try {
+      return await _invoke<bool>('mkdirAt', {'path': path}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> renamePath(String path, String newPath) async {
+    try {
+      return await _invoke<bool>('renamePath', {'path': path, 'newPath': newPath}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> deletePath(String path) async {
+    try {
+      return await _invoke<bool>('deletePath', {'path': path}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> copyPath(String src, String dst) async {
+    try {
+      return await _invoke<bool>('copyPath', {'src': src, 'dst': dst}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> movePath(String src, String dst) async {
+    try {
+      return await _invoke<bool>('movePath', {'src': src, 'dst': dst}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 提取应用 APK 到应用外部目录，返回目标文件路径。
+  Future<String> extractApk(String pkg) async {
+    try {
+      return await _invoke<String>('extractApk', {'packageName': pkg}) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
 }
