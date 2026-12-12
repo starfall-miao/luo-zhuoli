@@ -10,6 +10,11 @@ import 'widgets.dart';
 
 /// 图像与颜色工具集：取色器 / 图片取色。
 
+/// Color 通道在新版 Flutter 为 0..1 浮点，换回 0..255 整数。
+int _r255(Color c) => (c.r * 255.0).round();
+int _g255(Color c) => (c.g * 255.0).round();
+int _b255(Color c) => (c.b * 255.0).round();
+
 class ColorPickerToolPage extends StatefulWidget {
   const ColorPickerToolPage({super.key});
 
@@ -25,7 +30,7 @@ class _ColorPickerToolPageState extends State<ColorPickerToolPage> {
   String get _hex {
     final c = _color;
     String h(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
-    return '#${h(c.red)}${h(c.green)}${h(c.blue)}';
+    return '#${h(_r255(c))}${h(_g255(c))}${h(_b255(c))}';
   }
 
   void _copy(String text) {
@@ -53,7 +58,7 @@ class _ColorPickerToolPageState extends State<ColorPickerToolPage> {
                 children: [
                   Text(_hex, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: c.computeLuminance() > 0.5 ? Colors.black : Colors.white)),
                   Text(
-                    'RGB(${c.red}, ${c.green}, ${c.blue}) · H${_hsv.hue.toStringAsFixed(0)} S${(_hsv.saturation * 100).toStringAsFixed(0)}% V${(_hsv.value * 100).toStringAsFixed(0)}%',
+                    'RGB(${_r255(c)}, ${_g255(c)}, ${_b255(c)}) · H${_hsv.hue.toStringAsFixed(0)} S${(_hsv.saturation * 100).toStringAsFixed(0)}% V${(_hsv.value * 100).toStringAsFixed(0)}%',
                     style: TextStyle(fontSize: 12, color: c.computeLuminance() > 0.5 ? Colors.black54 : Colors.white70),
                   ),
                 ],
@@ -134,7 +139,7 @@ class _ColorPickerToolPageState extends State<ColorPickerToolPage> {
                 Expanded(child: Text('色相 ${_hsv.hue.toStringAsFixed(0)}°', style: Theme.of(context).textTheme.bodySmall)),
                 TextButton(onPressed: () => _copy(_hex), child: const Text('复制 HEX')),
                 TextButton(
-                  onPressed: () => _copy('rgb(${c.red}, ${c.green}, ${c.blue})'),
+                  onPressed: () => _copy('rgb(${_r255(c)}, ${_g255(c)}, ${_b255(c)})'),
                   child: const Text('复制 RGB'),
                 ),
               ],
@@ -271,7 +276,7 @@ class _ImageColorToolPageState extends State<ImageColorToolPage> {
     }
   }
 
-  String _toHex(Color c) => '#${c.red.toRadixString(16).padLeft(2, '0').toUpperCase()}${c.green.toRadixString(16).padLeft(2, '0').toUpperCase()}${c.blue.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+  String _toHex(Color c) => '#${_r255(c).toRadixString(16).padLeft(2, '0').toUpperCase()}${_g255(c).toRadixString(16).padLeft(2, '0').toUpperCase()}${_b255(c).toRadixString(16).padLeft(2, '0').toUpperCase()}';
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +302,7 @@ class _ImageColorToolPageState extends State<ImageColorToolPage> {
                   height: 180,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(height: 180, child: Center(child: Text('图片无法显示'))),
+                  errorBuilder: (_, _, _) => const SizedBox(height: 180, child: Center(child: Text('图片无法显示'))),
                 ),
               ),
             ),
@@ -315,7 +320,7 @@ class _ImageColorToolPageState extends State<ImageColorToolPage> {
                     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
                   ),
                   title: Text(_toHex(color), style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600)),
-                  subtitle: Text('RGB(${color.red}, ${color.green}, ${color.blue})'),
+                  subtitle: Text('RGB(${_r255(color)}, ${_g255(color)}, ${_b255(color)})'),
                   onTap: () => toolToast(context, '已复制 ${_toHex(color)}'),
                 ),
               ),

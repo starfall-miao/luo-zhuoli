@@ -302,7 +302,7 @@ class _BatteryToolPageState extends State<BatteryToolPage> {
                         width: 168,
                         height: 168,
                         child: CircularProgressIndicator(
-                          value: (level ?? 0) / 100.0,
+                          value: (level is num ? level.toDouble() : 0) / 100.0,
                           strokeWidth: 14,
                           backgroundColor: cs.surfaceContainerHighest,
                         ),
@@ -778,11 +778,11 @@ class _LevelToolPageState extends State<LevelToolPage> {
                           children: [
                             Column(children: [
                               const Text('前后俯仰'),
-                              Text('${_pitch.toStringAsFixed(1)}°', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
+                              Text('${_pitch.toStringAsFixed(1)}°', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
                             ]),
                             Column(children: [
                               const Text('左右横滚'),
-                              Text('${_roll.toStringAsFixed(1)}°', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
+                              Text('${_roll.toStringAsFixed(1)}°', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
                             ]),
                           ],
                         ),

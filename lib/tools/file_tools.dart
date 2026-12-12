@@ -214,7 +214,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(move ? '移动到' : '复制到'),
-        content: TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(labelText: '目标目录', helperText: '${entry['name']} 将被放置在该目录下')),
+        content: TextField(controller: ctrl, autofocus: true, decoration: InputDecoration(labelText: '目标目录', helperText: '${entry['name']} 将被放置在该目录下')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确定')),

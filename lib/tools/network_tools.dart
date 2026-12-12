@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -200,7 +201,7 @@ class _PortScanToolPageState extends State<PortScanToolPage> {
             child: TextField(controller: _host, decoration: const InputDecoration(labelText: '目标主机 / IP', border: OutlineInputBorder(), isDense: true)),
           ),
           SwitchListTile(
-            title: const Text('使用常用端口表（${_commonPorts.length} 个）'),
+            title: Text('使用常用端口表（${_commonPorts.length} 个）'),
             subtitle: const Text('关闭后可在下方自定义端口'),
             value: _useCommon,
             onChanged: (v) => setState(() => _useCommon = v),
@@ -387,7 +388,7 @@ class _IpInfoToolPageState extends State<IpInfoToolPage> {
 
   Future<void> _loadInterfaces() async {
     try {
-      final list = await NetworkInterface.list(includeLoopback: true, includeInternal: true);
+      final list = await NetworkInterface.list(includeLoopback: true);
       setState(() {
         _interfaces
           ..clear()

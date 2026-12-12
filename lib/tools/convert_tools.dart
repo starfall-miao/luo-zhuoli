@@ -425,7 +425,7 @@ class _RmbUpperToolPageState extends State<RmbUpperToolPage> {
       final jiao = decPart[0] == '0' ? null : int.parse(decPart[0]);
       final fen = decPart.length < 2 || decPart[1] == '0' ? null : int.parse(decPart[1]);
       if (jiao != null) decUpper += '${_digits[jiao]}角';
-      if (fen != null) decUpper += (jiao == null && intUpper != '零' ? '零' : '') + '${_digits[fen]}分';
+      if (fen != null) decUpper += '${jiao == null && intUpper != '零' ? '零' : ''}${_digits[fen]}分';
     }
     if (intUpper == '零' && decUpper.isEmpty) return '零元整';
     if (decUpper.isEmpty) return '$intUpper元整';

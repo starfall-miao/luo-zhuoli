@@ -338,7 +338,7 @@ class _BaseConvertToolPageState extends State<BaseConvertToolPage> {
           const SectionLabel('转换结果'),
           if (error.isNotEmpty) ResultCard(label: '错误', text: '⚠ $error'),
           if (value != null && error.isEmpty)
-            for (final b in _baseNames.keys) ResultCard(label: _baseNames[b]!, text: value!.toRadixString(b).toUpperCase()),
+            for (final b in _baseNames.keys) ResultCard(label: _baseNames[b]!, text: value.toRadixString(b).toUpperCase()),
         ],
       ),
     );

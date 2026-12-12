@@ -50,7 +50,7 @@ class _ToolsPageState extends State<ToolsPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: toolCategories.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (_, i) {
                 if (i == 0) {
                   return ChoiceChip(

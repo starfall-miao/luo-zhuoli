@@ -56,7 +56,7 @@ class InputCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(label, style: Theme.of(context).textTheme.titleSmall)),
-                if (suffix != null) suffix!,
+                ?suffix,
               ],
             ),
             const SizedBox(height: 8),
