@@ -990,7 +990,7 @@ class MainActivity : FlutterActivity() {
             "plugged" to (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0),
             "voltage" to if (voltage <= 0) null else voltage,
             "temperature" to if (temp == Int.MIN_VALUE) null else temp,
-            "technology" to (intent?.getExtra(BatteryManager.EXTRA_TECHNOLOGY)?.toString() ?: "未知"),
+            "technology" to (intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY) ?: "未知"),
             "capacity" to bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
         )
     } catch (t: Throwable) {
