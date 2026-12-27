@@ -25,7 +25,6 @@ class _ModuleFlashToolPageState extends State<ModuleFlashToolPage> {
   bool _scanned = false;
 
   int _entryCount = 0;
-  bool _hasModuleProp = false;
   bool _hasCustomize = false;
   bool _hasSystemDir = false;
   String _moduleId = '';
@@ -69,7 +68,6 @@ class _ModuleFlashToolPageState extends State<ModuleFlashToolPage> {
       _zipBytes = size;
       _scanned = false;
       _entryCount = 0;
-      _hasModuleProp = false;
       _hasCustomize = false;
       _hasSystemDir = false;
       _moduleId = '';
@@ -164,7 +162,6 @@ class _ModuleFlashToolPageState extends State<ModuleFlashToolPage> {
     if (!mounted) return;
     setState(() {
       _entryCount = entryCount;
-      _hasModuleProp = hasModuleProp;
       _hasCustomize = hasCustomize;
       _hasSystemDir = hasSystem;
       _moduleId = modId;

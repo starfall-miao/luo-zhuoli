@@ -202,7 +202,7 @@ class _AppHideToolPageState extends State<AppHideToolPage> {
       builder: (ctx) => AlertDialog(
         title: Text(_label(app)),
         content: Text(
-          '${pkg}\n\n当前状态：${state == null ? '未知（需要 root 读取）' : hidden ? '已隐藏' : '未隐藏'}\n\n'
+          '$pkg\n\n当前状态：${state == null ? '未知（需要 root 读取）' : hidden ? '已隐藏' : '未隐藏'}\n\n'
           '隐藏（pm hide）后应用将从桌面/应用列表消失，但组件仍可能被系统唤起；取消隐藏可恢复。',
         ),
         actions: [
@@ -636,7 +636,7 @@ class _AppBackupToolPageState extends State<AppBackupToolPage> {
     if (ok) {
       toolToast(context, '备份成功：${dest.split('/').last}');
     } else {
-      toolToast(context, '备份失败（需要 root 且应用有私有数据）：${'${r['stderr'] ?? ''}'.trim()}');
+      toolToast(context, '备份失败（需要 root 且应用有私有数据）：${(r['stderr'] ?? '').trim()}');
     }
   }
 
@@ -680,6 +680,7 @@ class _AppBackupToolPageState extends State<AppBackupToolPage> {
       ),
     );
     if (chosen == null) return;
+    if (!mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -708,7 +709,7 @@ class _AppBackupToolPageState extends State<AppBackupToolPage> {
     final r = await nativeBridge.runShell(cmd, useRoot: true);
     if (!mounted) return;
     setState(() => _busy = false);
-    toolToast(context, (r['exitCode'] ?? '-1') == '0' ? '恢复完成，请重新打开应用' : '恢复失败：${'${r['stderr'] ?? ''}'.trim()}');
+    toolToast(context, (r['exitCode'] ?? '-1') == '0' ? '恢复完成，请重新打开应用' : '恢复失败：${(r['stderr'] ?? '').trim()}');
   }
 
   @override

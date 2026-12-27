@@ -99,7 +99,7 @@ class _VirtualMemoryToolPageState extends State<VirtualMemoryToolPage> {
       toolToast(context, 'swappiness 已设为 $v');
       _load();
     } else {
-      toolToast(context, '设置失败（需要 root）：${'${r['stderr'] ?? ''}'.trim()}');
+      toolToast(context, '设置失败（需要 root）：${(r['stderr'] ?? '').trim()}');
     }
   }
 

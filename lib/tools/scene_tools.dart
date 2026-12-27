@@ -113,7 +113,7 @@ class _SceneToolPageState extends State<SceneToolPage> {
       if (r['exitCode'] == '0') {
         ok++;
       } else {
-        failures.add('${r['stderr'] ?? ''}'.trim());
+        failures.add((r['stderr'] ?? '').trim());
       }
     }
     if (!mounted) return;
