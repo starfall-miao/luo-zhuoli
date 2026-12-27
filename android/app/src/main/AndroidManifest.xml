@@ -127,6 +127,18 @@
         </service>
 
         <!-- ======================================================== -->
+        <!-- 屏幕滤镜（悬浮窗叠加层，前台服务）                        -->
+        <!-- ======================================================== -->
+        <service
+            android:name=".ScreenFilterService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="screen_filter_overlay" />
+        </service>
+
+        <!-- ======================================================== -->
         <!-- Device administrator                                     -->
         <!-- ======================================================== -->
         <receiver

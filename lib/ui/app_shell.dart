@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../service_locator.dart';
-import 'pages/home_page.dart';
+import '../tools/env_check_tool.dart';
+import '../tools/file_tools.dart';
+import '../tools/magisk_tools.dart';
+import '../tools/scene_tools.dart';
 import 'pages/apps_page.dart';
-import 'pages/terminal_page.dart';
+import 'pages/device_admin_page.dart';
 import 'pages/device_info_page.dart';
-import 'pages/tools_page.dart';
+import 'pages/home_page.dart';
+import 'pages/settings_page.dart';
 import 'pages/shizuku_settings_page.dart';
+import 'pages/terminal_page.dart';
+import 'pages/tools_page.dart';
 
 /// 主外壳：底部导航 + 侧边抽屉。
 class AppShell extends StatefulWidget {
@@ -27,10 +33,8 @@ class _AppShellState extends State<AppShell> {
     privilegeEngine.refresh();
   }
 
-  void _openPage(Widget page, String title) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: page)),
-    );
+  void _push(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
   @override
@@ -48,14 +52,14 @@ class _AppShellState extends State<AppShell> {
         title: Text(_titles[_index]),
         actions: [
           IconButton(
-            icon: const Icon(Icons.bug_report_outlined),
-            tooltip: '日志',
-            onPressed: () => _openPage(const _Placeholder('日志 (logcat)'), '日志'),
+            icon: const Icon(Icons.receipt_long_outlined),
+            tooltip: 'logcat 日志',
+            onPressed: () => _push(const LogcatPage()),
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: '设置',
-            onPressed: () => _openPage(const _Placeholder('设置'), '设置'),
+            onPressed: () => _push(const SettingsPage()),
           ),
           const SizedBox(width: 4),
         ],
@@ -80,14 +84,15 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildDrawer(BuildContext context) {
-    final extra = <(String, IconData, Widget)>[
-      ('文件管理器', Icons.folder_outlined, const _Placeholder('文件管理器')),
-      ('系统优化', Icons.tune_outlined, const _Placeholder('系统优化')),
+    final entries = <(String, IconData, Widget)>[
+      ('文件管理器', Icons.folder_outlined, const FileManagerPage()),
+      ('情景模式', Icons.auto_awesome_outlined, const SceneToolPage()),
+      ('环境检测', Icons.travel_explore_outlined, const EnvCheckToolPage()),
       ('Shizuku', Icons.api_outlined, const ShizukuSettingsPage()),
-      ('设备管理员', Icons.admin_panel_settings_outlined, const _Placeholder('设备管理员')),
-      ('Magisk 模块', Icons.extension_outlined, const _Placeholder('Magisk 模块')),
-      ('logcat 日志', Icons.receipt_long_outlined, const _Placeholder('logcat 日志')),
-      ('权限管理', Icons.verified_user_outlined, const _Placeholder('权限管理')),
+      ('设备管理员', Icons.admin_panel_settings_outlined, const DeviceAdminPage()),
+      ('Magisk 模块', Icons.extension_outlined, const MagiskModulesPage()),
+      ('logcat 日志', Icons.receipt_long_outlined, const LogcatPage()),
+      ('设置', Icons.settings_outlined, const SettingsPage()),
     ];
     return Drawer(
       child: SafeArea(
@@ -106,37 +111,16 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             const Divider(),
-            ...extra.map((e) => ListTile(
+            ...entries.map((e) => ListTile(
                   leading: Icon(e.$2),
                   title: Text(e.$1),
                   onTap: () {
                     Navigator.of(context).pop();
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => Scaffold(appBar: AppBar(title: Text(e.$1)), body: e.$3),
-                    ));
+                    _push(e.$3);
                   },
                 )),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.construction_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 12),
-          Text('$name · 建设中', style: Theme.of(context).textTheme.titleMedium),
-        ],
       ),
     );
   }

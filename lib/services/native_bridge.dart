@@ -444,4 +444,88 @@ class NativeBridge {
       return '';
     }
   }
+
+  // ---- v1.2.0：应用管理增强 / 环境检测 / 模块刷入 / 屏幕滤镜 ----
+
+  /// 隐藏或取消隐藏应用（`pm hide` / `pm unhide`，需要 root 或 Shizuku）。
+  Future<bool> setAppHidden(String pkg, bool hide) async {
+    try {
+      return await _invoke<bool>('setAppHidden', {'packageName': pkg, 'hide': hide}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 读取应用的四大组件清单（Activity / Service / Receiver / Provider）。
+  Future<Map<String, List<String>>> getAppComponents(String pkg) async {
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('getAppComponents', {'packageName': pkg});
+      List<String> read(Object? v) =>
+          v is List ? v.map((e) => e.toString()).toList() : <String>[];
+      return {
+        'activities': read(res?['activities']),
+        'services': read(res?['services']),
+        'receivers': read(res?['receivers']),
+        'providers': read(res?['providers']),
+      };
+    } catch (_) {
+      return const {'activities': <String>[], 'services': <String>[], 'receivers': <String>[], 'providers': <String>[]};
+    }
+  }
+
+  /// 仅清理应用缓存（`pm clear --cache-only`），不触及数据。
+  Future<bool> clearAppCache(String pkg) async {
+    try {
+      return await _invoke<bool>('clearAppCache', {'packageName': pkg}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 一次性环境体检：root / Magisk / Xposed / 模拟器 / ADB / SELinux 等。
+  Future<Map<String, Object?>> getEnvCheck() async {
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('getEnvCheck');
+      return {
+        if (res != null)
+          for (final e in res.entries) e.key.toString(): e.value,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// 通过 Magisk/KernelSU 命令行刷入模块 zip。
+  Future<bool> flashMagiskModule(String path) async {
+    try {
+      return await _invoke<bool>('flashMagiskModule', {'path': path}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 开启屏幕滤镜叠加层（需要悬浮窗权限）。
+  Future<bool> startScreenFilter(int color, double alpha) async {
+    try {
+      return await _invoke<bool>('startScreenFilter', {'color': color, 'alpha': alpha}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> stopScreenFilter() async {
+    try {
+      return await _invoke<bool>('stopScreenFilter') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> isScreenFilterActive() async {
+    try {
+      return await _invoke<bool>('isScreenFilterActive') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

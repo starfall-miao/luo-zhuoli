@@ -13,6 +13,7 @@ class SettingsService {
   static const _kPreferredMode = 'preferred_mode';
   static const _kShowWarning = 'show_root_warning';
   static const _kDynamicColor = 'dynamic_color';
+  static const _kSkinId = 'theme_skin';
 
   ThemeMode get themeMode {
     final v = _prefs.getString(_kThemeMode);
@@ -51,4 +52,9 @@ class SettingsService {
   bool get dynamicColor => _prefs.getBool(_kDynamicColor) ?? false;
 
   Future<void> setDynamicColor(bool v) => _prefs.setBool(_kDynamicColor, v);
+
+  /// 主题皮肤 ID（见 theme_skins.dart）。
+  String get skinId => _prefs.getString(_kSkinId) ?? 'luo';
+
+  Future<void> setSkinId(String id) => _prefs.setString(_kSkinId, id);
 }

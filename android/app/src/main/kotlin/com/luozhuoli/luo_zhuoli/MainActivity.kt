@@ -132,6 +132,13 @@ class MainActivity : FlutterActivity() {
                 result.success(safeBool { requestAllFilesAccess() })
                 return
             }
+            "startScreenFilter" -> {
+                // 启动前台服务（悬浮窗叠加层）
+                val color = (args["color"] as? Number)?.toInt() ?: android.graphics.Color.parseColor("#FFAA00")
+                val alpha = (args["alpha"] as? Number)?.toFloat() ?: 0.25f
+                result.success(safeBool { startScreenFilter(color, alpha) })
+                return
+            }
         }
 
         // Everything else may block – push it to a background thread.
@@ -194,6 +201,13 @@ class MainActivity : FlutterActivity() {
                     "copyPath" -> safeBool { copyPath(args.string("src"), args.string("dst")) }
                     "movePath" -> safeBool { movePath(args.string("src"), args.string("dst")) }
                     "extractApk" -> extractApk(args.string("packageName"))
+                    "setAppHidden" -> safeBool { setAppHidden(args.string("packageName"), args.bool("hide", true)) }
+                    "getAppComponents" -> safeAnyMap { getAppComponents(args.string("packageName")) }
+                    "clearAppCache" -> safeBool { clearAppCache(args.string("packageName")) }
+                    "getEnvCheck" -> safeAnyMap { runEnvCheck() }
+                    "flashMagiskModule" -> safeBool { flashMagiskModule(args.string("path")) }
+                    "stopScreenFilter" -> safeBool { stopScreenFilter() }
+                    "isScreenFilterActive" -> ScreenFilterService.isRunning
                     "runShell" -> runShell(
                         args.string("command"),
                         args.bool("useRoot", false),
@@ -258,6 +272,14 @@ class MainActivity : FlutterActivity() {
         } catch (t: Throwable) {
             Log.w(TAG, "safeStringList: ${t.message}")
             emptyList()
+        }
+
+    private inline fun safeAnyMap(block: () -> Map<String, Any?>): Map<String, Any?> =
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w(TAG, "safeAnyMap: ${t.message}")
+            emptyMap()
         }
 
     private fun Map<*, *>.string(key: String): String = (this[key] as? String) ?: ""
@@ -1280,5 +1302,159 @@ class MainActivity : FlutterActivity() {
     } catch (t: Throwable) {
         Log.w(TAG, "extractApk failed", t)
         ""
+    }
+
+    // ------------------------------------------------------------------
+    // v1.2.0：应用管理增强 / 环境检测 / 模块刷入 / 屏幕滤镜
+    // ------------------------------------------------------------------
+
+    private fun isSafePackageName(packageName: String): Boolean =
+        packageName.isNotBlank() && packageName.matches(Regex("[A-Za-z0-9_.]+"))
+
+    private fun setAppHidden(packageName: String, hide: Boolean): Boolean {
+        if (!isSafePackageName(packageName) || packageName == this.packageName) return false
+        val verb = if (hide) "hide" else "unhide"
+        if (execPrivileged("pm $verb ${shellQuote(packageName)}").exitCode == 0) return true
+        return execPrivileged("cmd package $verb ${shellQuote(packageName)}").exitCode == 0
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isPackageInstalled(packageName: String): Boolean = try {
+        packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun getAppComponents(packageName: String): Map<String, Any?> {
+        if (!isSafePackageName(packageName)) return emptyMap()
+        return try {
+            val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
+                PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS
+            @Suppress("DEPRECATION")
+            val info: PackageInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                packageManager.getPackageInfo(packageName, flags)
+            }
+            if (info == null) {
+                emptyMap()
+            } else {
+                linkedMapOf(
+                    "activities" to (info.activities?.map { it.name } ?: emptyList()),
+                    "services" to (info.services?.map { it.name } ?: emptyList()),
+                    "receivers" to (info.receivers?.map { it.name } ?: emptyList()),
+                    "providers" to (info.providers?.map { it.name } ?: emptyList()),
+                )
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "getAppComponents failed", t)
+            emptyMap()
+        }
+    }
+
+    private fun clearAppCache(packageName: String): Boolean {
+        if (!isSafePackageName(packageName) || packageName == this.packageName) return false
+        if (execPrivileged("pm clear --cache-only ${shellQuote(packageName)}").exitCode == 0) return true
+        return execPrivileged(
+            "rm -rf /data/data/$packageName/cache/* /data/user/0/$packageName/cache/*"
+        ).exitCode == 0
+    }
+
+    private fun runEnvCheck(): Map<String, Any?> {
+        val suPaths = listOf(
+            "/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su",
+            "/data/adb/magisk/magisk", "/data/adb/ksu", "/data/adb/ksud", "/data/adb/ap",
+        ).filter { File(it).exists() }
+        val magisk = File("/data/adb/magisk").exists() ||
+            File("/data/adb/modules").exists() ||
+            getProp("ro.magisk.version").isNotEmpty()
+        val xposedPkgs = listOf(
+            "de.robv.android.xposed.installer",
+            "io.github.lsposed.manager",
+            "org.lsposed.manager",
+            "com.saurik.substrate",
+        ).filter { isPackageInstalled(it) }
+        val xposedClass = try {
+            Class.forName("de.robv.android.xposed.XposedBridge")
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        val emulator = Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+            getProp("ro.kernel.qemu") == "1" ||
+            File("/dev/socket/qemud").exists() ||
+            File("/dev/qemu_pipe").exists() ||
+            Build.FINGERPRINT.startsWith("generic")
+        val adbEnabled = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+        } catch (_: Throwable) {
+            false
+        }
+        val devOptions = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+        } catch (_: Throwable) {
+            false
+        }
+        val selinux = execPlain("getenforce").stdout.trim()
+        val modules = File("/data/adb/modules").listFiles()?.count { it.isDirectory } ?: 0
+        return linkedMapOf(
+            "rootAvailable" to isRootAvailable(),
+            "suPaths" to suPaths,
+            "magisk" to magisk,
+            "moduleCount" to modules,
+            "xposedPackages" to xposedPkgs,
+            "xposedClass" to xposedClass,
+            "emulator" to emulator,
+            "adbEnabled" to adbEnabled,
+            "devOptions" to devOptions,
+            "selinux" to selinux,
+            "manufacturer" to Build.MANUFACTURER,
+            "model" to Build.MODEL,
+            "hardware" to Build.HARDWARE,
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "securityPatch" to (Build.VERSION.SECURITY_PATCH ?: ""),
+            "fingerprint" to (Build.FINGERPRINT ?: ""),
+            "kernel" to (System.getProperty("os.version") ?: ""),
+            "bootloader" to (Build.BOOTLOADER ?: ""),
+        )
+    }
+
+    private fun flashMagiskModule(path: String): Boolean {
+        if (path.isBlank() || !File(path).exists()) return false
+        val quoted = shellQuote(path)
+        for (bin in listOf("magisk", "/data/adb/magisk/magisk", "/data/adb/ksud")) {
+            val r = execPrivileged("$bin --install-module $quoted")
+            if (r.exitCode == 0) return true
+        }
+        return false
+    }
+
+    private fun startScreenFilter(color: Int, alpha: Float): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) return false
+        val intent = Intent(this, ScreenFilterService::class.java).apply {
+            putExtra(ScreenFilterService.EXTRA_COLOR, color)
+            putExtra(ScreenFilterService.EXTRA_ALPHA, alpha)
+        }
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "startScreenFilter failed", t)
+            false
+        }
+    }
+
+    private fun stopScreenFilter(): Boolean = try {
+        stopService(Intent(this, ScreenFilterService::class.java))
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "stopScreenFilter failed", t)
+        false
     }
 }

@@ -52,3 +52,6 @@ app.*.map.json
 
 # Android 本地调试残留
 android/.attach_pid*
+
+# meow-memory 本地数据目录（不应入库）
+.dsh-meow/

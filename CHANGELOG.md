@@ -3,6 +3,35 @@
 本文件记录「落·卓理」的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（`主.次.修订+构建号`）。
 
+## [1.2.0+4] - 2026-12-27
+
+本版本继续对齐玩机工具箱的核心模块：应用管理增强、模块刷入与扫描、环境检测、情景模式、
+屏幕滤镜、虚拟内存、主题皮肤与「收纳盒」。工具箱扩展为 13 大分类 / 57 个工具。
+
+### 新增
+- **应用管理增强**（新分类）：
+  - 冻结与停用：pm disable-user 冻结/解冻应用，已冻结列表与全量列表切换
+  - 隐藏应用：pm hide/unhide，读取 dumpsys 隐藏状态并一键切换
+  - 组件查看：Activity / Service / BroadcastReceiver / ContentProvider 清单
+  - 缓存清理：pm clear --cache-only 仅清缓存不动数据
+  - 应用备份与恢复：root tar 备份 /data/data/<包名> 到 Download/luo_backups，支持选择备份恢复并修复属主与 SELinux 上下文
+- **Magisk 模块刷入与风险扫描**：选择模块 zip → 解析 module.prop 与脚本 → 危险命令规则扫描（rm -rf 系统目录、dd、mkfs、fastboot、重挂载、下载执行、base64 等）→ 调用 magisk/ksud `--install-module` 刷入
+- **环境检测**：root/su 路径、Magisk 与模块数、Xposed/LSPosed（包名 + XposedBridge 类）、模拟器特征、ADB 调试、开发者选项、SELinux、设备指纹综合评分
+- **情景模式**：标准/省电/游戏/睡眠 4 个预置 + 自定义情景（本地 JSON 持久化），一键以 root 依次执行指令
+- **屏幕滤镜**：原生前台服务 + TYPE_APPLICATION_OVERLAY 悬浮层（不拦截触摸），预设颜色/透明度可调，需悬浮窗权限，通知栏可查看
+- **虚拟内存**：查看 /proc/swaps、Swap 使用、zram 大小与 swappiness，滑块调整 swappiness（root）
+- **主题皮肤**：8 套种子色皮肤（落·紫/晴空蓝/薄荷绿/落日橙/樱粉/石墨/青瓷/柠檬），选后立即生效并持久化
+- **设置页**：主题模式（跟随系统/浅/深）、主题皮肤、权限通道（Root/Shizuku/Shell）、关于与版本号
+- **收纳盒**：工具箱长按工具收藏，独立「收纳盒」分类，收藏持久化
+- **设备管理员页**：激活/移除设备管理员、立即锁屏、清除数据（二次确认）
+- **侧栏与顶栏入口落地**：原占位页（文件管理器、系统优化、Magisk、logcat）全部替换为真实页面，顶栏日志/设置直达
+- **原生层**：新增 `setAppHidden`、`getAppComponents`、`clearAppCache`、`getEnvCheck`、`flashMagiskModule`、`startScreenFilter`、`stopScreenFilter`、`isScreenFilterActive` 8 个方法 + `ScreenFilterService` 前台服务
+
+### 变更
+- 版本号 `1.1.0+3` → `1.2.0+4`
+- `AppTheme.light/dark` 改为按种子色生成（`seed` 参数），`main.dart` 监听全局主题/皮肤状态重建
+- 全局外观状态：`gThemeMode` / `gSkinId`（ValueNotifier，由设置页写入）
+
 ## [1.1.0+3] - 2026-12-06
 
 本版本对齐主流玩机工具箱的功能版图，将「工具箱」从占位页重构为完整的分类工具集（11 大分类 / 43 个工具），

@@ -7,19 +7,19 @@ class AppTheme {
   static const Color accentCyan = Color(0xFF00C2CB);
   static const Color accentPink = Color(0xFFFF5C8A);
 
-  static ThemeData light(ColorScheme? dynamicScheme) {
+  static ThemeData light({Color seed = seedColor, ColorScheme? dynamicScheme}) {
     final scheme = dynamicScheme ??
         ColorScheme.fromSeed(
-          seedColor: seedColor,
+          seedColor: seed,
           brightness: Brightness.light,
         );
     return _base(scheme);
   }
 
-  static ThemeData dark(ColorScheme? dynamicScheme) {
+  static ThemeData dark({Color seed = seedColor, ColorScheme? dynamicScheme}) {
     final scheme = dynamicScheme ??
         ColorScheme.fromSeed(
-          seedColor: seedColor,
+          seedColor: seed,
           brightness: Brightness.dark,
         );
     return _base(scheme);

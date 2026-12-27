@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'app_manage_tools.dart';
 import 'codec_tools.dart';
 import 'color_tools.dart';
 import 'convert_tools.dart';
 import 'device_tools.dart';
+import 'env_check_tool.dart';
 import 'file_tools.dart';
 import 'generator_tools.dart';
 import 'magisk_tools.dart';
+import 'module_flash_tool.dart';
 import 'network_tools.dart';
 import 'qrcode_tool.dart';
+import 'scene_tools.dart';
+import 'screen_filter_tool.dart';
 import 'text_tools.dart';
+import 'virtual_memory_tool.dart';
 
 /// 工具注册表：所有工具的元数据 + 分类，工具箱主页据此渲染与搜索。
 
@@ -41,6 +47,7 @@ final toolCategories = <ToolCategory>[
       ToolEntry('屏幕检测', '坏点/漏光/均匀性纯色测试', Icons.fullscreen_outlined, (_) => const ScreenTestToolPage()),
       ToolEntry('振动测试', '强度与时长可调', Icons.vibration_outlined, (_) => const VibrateToolPage()),
       ToolEntry('网速测试', '下载速率测量', Icons.speed_outlined, (_) => const SpeedTestToolPage()),
+      ToolEntry('屏幕滤镜', '护眼叠加层，颜色/透明度可调', Icons.color_lens_outlined, (_) => const ScreenFilterToolPage()),
     ],
   ),
   ToolCategory(
@@ -131,6 +138,19 @@ final toolCategories = <ToolCategory>[
     [
       ToolEntry('传感器', '列表 + 实时数据曲线', Icons.sensors_outlined, (_) => const SensorListToolPage()),
       ToolEntry('电池信息', '电量/电压/温度/健康', Icons.battery_full_outlined, (_) => const BatteryToolPage()),
+      ToolEntry('虚拟内存', 'Swap/zram 与 swappiness', Icons.swap_vert_outlined, (_) => const VirtualMemoryToolPage()),
+    ],
+  ),
+  ToolCategory(
+    'appmanage',
+    '应用管理',
+    Icons.apps_outlined,
+    [
+      ToolEntry('冻结与停用', 'pm disable-user 冻结/解冻', Icons.ac_unit_outlined, (_) => const AppFreezeToolPage()),
+      ToolEntry('隐藏应用', 'pm hide/unhide 隐藏', Icons.visibility_off_outlined, (_) => const AppHideToolPage()),
+      ToolEntry('组件查看', 'Activity/Service/Receiver/Provider', Icons.widgets_outlined, (_) => const AppComponentsToolPage()),
+      ToolEntry('缓存清理', '仅清缓存，不动数据', Icons.cleaning_services_outlined, (_) => const AppCacheToolPage()),
+      ToolEntry('应用备份', '数据备份/恢复（tar）', Icons.inventory_2_outlined, (_) => const AppBackupToolPage()),
     ],
   ),
   ToolCategory(
@@ -148,12 +168,22 @@ final toolCategories = <ToolCategory>[
     Icons.admin_panel_settings_outlined,
     [
       ToolEntry('Magisk 模块', '查看/开关/移除模块', Icons.extension_outlined, (_) => const MagiskModulesPage()),
+      ToolEntry('模块刷入', '模块 zip 刷入 + 风险扫描', Icons.system_update_alt, (_) => const ModuleFlashToolPage()),
       ToolEntry('hosts 编辑器', '读写系统 hosts', Icons.dns_outlined, (_) => const HostsToolPage()),
       ToolEntry('build.prop', '查看/修改系统属性', Icons.settings_suggest_outlined, (_) => const BuildPropPage()),
       ToolEntry('SELinux', '状态查看/模式切换', Icons.gpp_good_outlined, (_) => const SelinuxPage()),
       ToolEntry('logcat 日志', '日志查看/过滤/清空', Icons.receipt_long_outlined, (_) => const LogcatPage()),
       ToolEntry('重启菜单', '重启/恢复/引导/软重启', Icons.restart_alt_outlined, (_) => const RebootPage()),
       ToolEntry('内存清理', '缓存释放/结束后台', Icons.cleaning_services_outlined, (_) => const MemCleanPage()),
+      ToolEntry('环境检测', 'root/Magisk/Xposed/模拟器', Icons.travel_explore_outlined, (_) => const EnvCheckToolPage()),
+    ],
+  ),
+  ToolCategory(
+    'scene',
+    '情景模式',
+    Icons.auto_awesome_outlined,
+    [
+      ToolEntry('情景模式', '预置 + 自定义指令集', Icons.auto_awesome_outlined, (_) => const SceneToolPage()),
     ],
   ),
 ];

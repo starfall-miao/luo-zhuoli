@@ -1,7 +1,7 @@
 name: luo_zhuoli
 description: "落·卓理 — 专业安卓高级权限管理器（root / Shizuku / shell / 设备管理员）"
 publish_to: 'none'
-version: 1.1.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.13.7
