@@ -208,6 +208,10 @@ class MainActivity : FlutterActivity() {
                     "flashMagiskModule" -> safeBool { flashMagiskModule(args.string("path")) }
                     "stopScreenFilter" -> safeBool { stopScreenFilter() }
                     "isScreenFilterActive" -> ScreenFilterService.isRunning
+                    "getAppPermissionStates" -> safeList { getAppPermissionStates(args.string("packageName")) }
+                    "areNotificationsEnabled" -> areNotificationsEnabled()
+                    "getBatteryWhitelist" -> safeStringList { getBatteryWhitelist() }
+                    "setBatteryWhitelist" -> safeBool { setBatteryWhitelist(args.string("packageName"), args.bool("allow", true)) }
                     "runShell" -> runShell(
                         args.string("command"),
                         args.bool("useRoot", false),
@@ -1456,5 +1460,63 @@ class MainActivity : FlutterActivity() {
     } catch (t: Throwable) {
         Log.w(TAG, "stopScreenFilter failed", t)
         false
+    }
+
+    // ------------------------------------------------------------------
+    // v1.3.0：应用权限状态 / 通知权限 / 电池优化白名单
+    // ------------------------------------------------------------------
+
+    /**
+     * 每个已请求权限的授予状态，供权限管理页展示与切换。
+     */
+    private fun getAppPermissionStates(packageName: String): List<Map<String, Any?>> {
+        if (!isSafePackageName(packageName)) return emptyList()
+        return try {
+            getAppPermissions(packageName).map { perm ->
+                val granted = try {
+                    packageManager.checkPermission(perm, packageName) == PackageManager.PERMISSION_GRANTED
+                } catch (_: Throwable) {
+                    false
+                }
+                linkedMapOf<String, Any?>("permission" to perm, "granted" to granted)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "getAppPermissionStates failed", t)
+            emptyList()
+        }
+    }
+
+    private fun areNotificationsEnabled(): Boolean = try {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.areNotificationsEnabled()
+    } catch (_: Throwable) {
+        true
+    }
+
+    /**
+     * 电池优化白名单（Doze allowlist）。通过 `dumpsys deviceidle whitelist` 读取，
+     * 需要 shell/root 权限（Shizuku 或 su 均可）。
+     */
+    private fun getBatteryWhitelist(): List<String> {
+        val out = LinkedHashSet<String>()
+        try {
+            val r = execPrivileged("dumpsys deviceidle whitelist")
+            for (line in r.stdout.lines()) {
+                val parts = line.trim().split(",")
+                if (parts.size >= 2 && (parts[0].startsWith("system") || parts[0].startsWith("user"))) {
+                    val pkg = parts[1].trim()
+                    if (pkg.isNotEmpty() && pkg.matches(Regex("[A-Za-z0-9_.]+"))) out.add(pkg)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "getBatteryWhitelist failed", t)
+        }
+        return out.toList()
+    }
+
+    private fun setBatteryWhitelist(packageName: String, allow: Boolean): Boolean {
+        if (!isSafePackageName(packageName)) return false
+        val sign = if (allow) "+" else "-"
+        return execPrivileged("cmd deviceidle whitelist $sign$packageName").exitCode == 0
     }
 }

@@ -3,6 +3,21 @@
 本文件记录「落·卓理」的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（`主.次.修订+构建号`）。
 
+## [1.3.0+5] - 2026-12-27
+
+本版本补齐权限管理与系统状态总览类模块：应用权限管理、权限状态总览、电池优化白名单、Magisk 模块批量管理。
+工具箱扩展为 13 大分类 / 61 个工具。
+
+### 新增
+- **权限管理**（应用管理分类）：选择一个应用 → 查看其所有已请求权限的授予状态（已授予/未授予筛选），逐项「授予 / 撤销」（pm grant / pm revoke，需 root 或 Shizuku）
+- **权限状态总览**（系统高级分类）：集中查看 Root / Shizuku（安装、binder、授权）/ 设备管理员 / 无障碍 / 悬浮窗 / 所有文件访问 / 通知状态；每条带快捷操作（申请 root、请求 Shizuku 授权、激活/移除设备管理员、跳转系统设置），从系统设置返回自动刷新
+- **电池优化白名单**（设备硬件分类）：读取 `dumpsys deviceidle whitelist`（需 root/Shizuku），支持移出白名单、搜索应用并加入白名单（`cmd deviceidle whitelist +/-pkg`）
+- **Magisk 模块批量管理**（系统高级分类）：多选模块，全选/清除选择，批量启用 / 禁用 / 移除（删除 /data/adb/modules/<id>）
+- **原生层**：新增 `getAppPermissionStates`、`areNotificationsEnabled`、`getBatteryWhitelist`、`setBatteryWhitelist` 4 个方法
+
+### 变更
+- 版本号 `1.2.0+4` → `1.3.0+5`
+
 ## [1.2.0+4] - 2026-12-27
 
 本版本继续对齐玩机工具箱的核心模块：应用管理增强、模块刷入与扫描、环境检测、情景模式、

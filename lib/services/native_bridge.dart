@@ -528,4 +528,51 @@ class NativeBridge {
       return false;
     }
   }
+
+  // ---- v1.3.0：权限状态 / 通知权限 / 电池优化白名单 ----
+
+  /// 应用每个已请求权限的授予状态：[{permission, granted}]。
+  Future<List<Map<String, Object?>>> getAppPermissionStates(String pkg) async {
+    try {
+      final res = await _invoke<List<Object?>>('getAppPermissionStates', {'packageName': pkg});
+      return res
+              ?.whereType<Map<Object?, Object?>>()
+              .map((m) => {
+                    'permission': '${m['permission'] ?? ''}',
+                    'granted': m['granted'] == true,
+                  })
+              .toList() ??
+          [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 应用通知权限是否开启。
+  Future<bool> areNotificationsEnabled() async {
+    try {
+      return await _invoke<bool>('areNotificationsEnabled') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// 电池优化白名单（Doze allowlist）中的包名列表。
+  Future<List<String>> getBatteryWhitelist() async {
+    try {
+      final res = await _invoke<List<Object?>>('getBatteryWhitelist');
+      return res?.map((e) => e.toString()).toList() ?? [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 加入 / 移出电池优化白名单。
+  Future<bool> setBatteryWhitelist(String pkg, bool allow) async {
+    try {
+      return await _invoke<bool>('setBatteryWhitelist', {'packageName': pkg, 'allow': allow}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

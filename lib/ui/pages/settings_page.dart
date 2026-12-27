@@ -15,7 +15,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const String appVersion = '1.2.0+4';
+  static const String appVersion = '1.3.0+5';
 
   ThemeMode _themeMode = gThemeMode.value;
   String _skinId = gSkinId.value;

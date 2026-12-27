@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'app_manage_tools.dart';
+import 'app_permission_tool.dart';
+import 'battery_manage_tool.dart';
 import 'codec_tools.dart';
 import 'color_tools.dart';
 import 'convert_tools.dart';
@@ -9,8 +11,10 @@ import 'env_check_tool.dart';
 import 'file_tools.dart';
 import 'generator_tools.dart';
 import 'magisk_tools.dart';
+import 'module_batch_tool.dart';
 import 'module_flash_tool.dart';
 import 'network_tools.dart';
+import 'permission_status_tool.dart';
 import 'qrcode_tool.dart';
 import 'scene_tools.dart';
 import 'screen_filter_tool.dart';
@@ -138,6 +142,7 @@ final toolCategories = <ToolCategory>[
     [
       ToolEntry('传感器', '列表 + 实时数据曲线', Icons.sensors_outlined, (_) => const SensorListToolPage()),
       ToolEntry('电池信息', '电量/电压/温度/健康', Icons.battery_full_outlined, (_) => const BatteryToolPage()),
+      ToolEntry('电池优化', 'Doze 白名单管理', Icons.battery_saver_outlined, (_) => const BatteryManageToolPage()),
       ToolEntry('虚拟内存', 'Swap/zram 与 swappiness', Icons.swap_vert_outlined, (_) => const VirtualMemoryToolPage()),
     ],
   ),
@@ -149,6 +154,7 @@ final toolCategories = <ToolCategory>[
       ToolEntry('冻结与停用', 'pm disable-user 冻结/解冻', Icons.ac_unit_outlined, (_) => const AppFreezeToolPage()),
       ToolEntry('隐藏应用', 'pm hide/unhide 隐藏', Icons.visibility_off_outlined, (_) => const AppHideToolPage()),
       ToolEntry('组件查看', 'Activity/Service/Receiver/Provider', Icons.widgets_outlined, (_) => const AppComponentsToolPage()),
+      ToolEntry('权限管理', '查看并授予/撤销应用权限', Icons.verified_user_outlined, (_) => const AppPermissionToolPage()),
       ToolEntry('缓存清理', '仅清缓存，不动数据', Icons.cleaning_services_outlined, (_) => const AppCacheToolPage()),
       ToolEntry('应用备份', '数据备份/恢复（tar）', Icons.inventory_2_outlined, (_) => const AppBackupToolPage()),
     ],
@@ -169,6 +175,7 @@ final toolCategories = <ToolCategory>[
     [
       ToolEntry('Magisk 模块', '查看/开关/移除模块', Icons.extension_outlined, (_) => const MagiskModulesPage()),
       ToolEntry('模块刷入', '模块 zip 刷入 + 风险扫描', Icons.system_update_alt, (_) => const ModuleFlashToolPage()),
+      ToolEntry('模块批量管理', '多选启用/禁用/移除模块', Icons.checklist_outlined, (_) => const ModuleBatchToolPage()),
       ToolEntry('hosts 编辑器', '读写系统 hosts', Icons.dns_outlined, (_) => const HostsToolPage()),
       ToolEntry('build.prop', '查看/修改系统属性', Icons.settings_suggest_outlined, (_) => const BuildPropPage()),
       ToolEntry('SELinux', '状态查看/模式切换', Icons.gpp_good_outlined, (_) => const SelinuxPage()),
@@ -176,6 +183,7 @@ final toolCategories = <ToolCategory>[
       ToolEntry('重启菜单', '重启/恢复/引导/软重启', Icons.restart_alt_outlined, (_) => const RebootPage()),
       ToolEntry('内存清理', '缓存释放/结束后台', Icons.cleaning_services_outlined, (_) => const MemCleanPage()),
       ToolEntry('环境检测', 'root/Magisk/Xposed/模拟器', Icons.travel_explore_outlined, (_) => const EnvCheckToolPage()),
+      ToolEntry('权限状态总览', '各系统权限/提权通道状态', Icons.shield_outlined, (_) => const PermissionStatusToolPage()),
     ],
   ),
   ToolCategory(
