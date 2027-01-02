@@ -595,4 +595,47 @@ class NativeBridge {
     }
     return null;
   }
+
+
+  // ---- v1.5.0：Stellar / Dhizuku 兼容 ----
+
+  /// 检测到的 Shizuku 兼容管理器名称："Shizuku" / "Stellar" / 空字符串。
+  Future<String> shizukuManager() async {
+    try {
+      return await _invoke<String>('shizukuManager') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Dhizuku（设备所有者权限分享）状态。
+  Future<Map<String, Object?>> dhizukuStatus() async {
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('dhizukuStatus');
+      return {
+        if (res != null)
+          for (final e in res.entries) e.key.toString(): e.value,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// 请求 Dhizuku 授权（弹窗确认，最长等待 60s）。
+  Future<bool> dhizukuRequestPermission() async {
+    try {
+      return await _invoke<bool>('dhizukuRequestPermission') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 通过包名启动其它应用。
+  Future<bool> openApp(String pkg) async {
+    try {
+      return await _invoke<bool>('openApp', {'packageName': pkg}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

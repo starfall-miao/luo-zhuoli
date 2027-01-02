@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'service_locator.dart';
+import 'services/backup_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_skins.dart';
@@ -10,6 +11,8 @@ import 'ui/app_shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await bootstrapSettings();
+  // 定时备份：到期则在启动时补执行（不阻塞 UI）
+  BackupService.maybeRunScheduledBackup();
   runApp(const LuoZhuoliApp());
 }
 

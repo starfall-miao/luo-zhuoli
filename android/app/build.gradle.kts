@@ -46,4 +46,6 @@ flutter {
 dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Dhizuku（设备所有者权限分享）客户端 API，2.5.3 为 Java 8 字节码，兼容我们的 Java 17 构建
+    implementation("io.github.iamr0s:Dhizuku-API:2.5.3")
 }

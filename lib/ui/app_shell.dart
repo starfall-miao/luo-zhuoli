@@ -9,14 +9,15 @@ import '../tools/scene_tools.dart';
 import 'pages/apps_page.dart';
 import 'pages/device_admin_page.dart';
 import 'pages/device_info_page.dart';
-import 'pages/home_page.dart';
+import 'pages/more_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/shizuku_settings_page.dart';
 import 'pages/terminal_page.dart';
+import 'pages/tool_search_page.dart';
 import 'pages/tools_page.dart';
 import 'widgets/app_ui.dart';
 
-/// 主外壳：FlClash 风格的悬浮胶囊导航 + 抽屉快捷入口。
+/// 主外壳：工具优先的五标签导航（工具 / 应用 / 终端 / 设备 / 更多）。
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -27,14 +28,14 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  static const _titles = ['概览', '应用管理', '终端', '设备信息', '工具箱'];
+  static const _titles = ['工具箱', '应用管理', '终端', '设备信息', '更多'];
 
   static const _destinations = <AppDockDestination>[
-    AppDockDestination(Icons.dashboard_outlined, Icons.dashboard_rounded, '概览'),
-    AppDockDestination(Icons.apps_outlined, Icons.apps_rounded, '应用'),
-    AppDockDestination(Icons.terminal_outlined, Icons.terminal, '终端'),
-    AppDockDestination(Icons.phone_android_outlined, Icons.phone_android, '设备'),
     AppDockDestination(Icons.handyman_outlined, Icons.handyman_rounded, '工具'),
+    AppDockDestination(Icons.apps_outlined, Icons.apps_rounded, '应用'),
+    AppDockDestination(Icons.terminal_outlined, Icons.terminal_rounded, '终端'),
+    AppDockDestination(Icons.phone_android_outlined, Icons.phone_android_rounded, '设备'),
+    AppDockDestination(Icons.more_horiz_outlined, Icons.more_horiz_rounded, '更多'),
   ];
 
   /// 首次访问才创建页面，之后由 IndexedStack 保留状态（不丢失输入与滚动位置）。
@@ -48,11 +49,11 @@ class _AppShellState extends State<AppShell> {
 
   Widget _page(int i) {
     return _built[i] ??= switch (i) {
-      0 => const HomePage(),
+      0 => const ToolsPage(),
       1 => const AppsPage(),
       2 => const TerminalPage(),
       3 => const DeviceInfoPage(),
-      _ => const ToolsPage(),
+      _ => const MorePage(),
     };
   }
 
@@ -74,9 +75,9 @@ class _AppShellState extends State<AppShell> {
         title: Text(_titles[_index]),
         actions: [
           IconButton(
-            icon: const Icon(Icons.receipt_long_outlined),
-            tooltip: 'logcat 日志',
-            onPressed: () => _push(const LogcatPage()),
+            icon: const Icon(Icons.search_rounded),
+            tooltip: '搜索全部工具',
+            onPressed: () => _push(const ToolSearchPage()),
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -87,17 +88,27 @@ class _AppShellState extends State<AppShell> {
         ],
       ),
       drawer: _buildDrawer(context),
-      body: IndexedStack(
-        index: _index,
-        children: [
-          for (var i = 0; i < _destinations.length; i++)
-            (i == _index || _built[i] != null) ? _page(i) : const SizedBox.shrink(),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (var i = 0; i < _destinations.length; i++)
+                (i == _index || _built[i] != null) ? _page(i) : const SizedBox.shrink(),
+            ],
+          ),
+        ),
       ),
-      bottomNavigationBar: AppDock(
-        destinations: _destinations,
-        selectedIndex: _index,
-        onSelected: (i) => setState(() => _index = i),
+      bottomNavigationBar: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: AppDock(
+            destinations: _destinations,
+            selectedIndex: _index,
+            onSelected: (i) => setState(() => _index = i),
+          ),
+        ),
       ),
     );
   }
@@ -108,7 +119,7 @@ class _AppShellState extends State<AppShell> {
       ('文件管理器', Icons.folder_outlined, const FileManagerPage()),
       ('情景模式', Icons.auto_awesome_outlined, const SceneToolPage()),
       ('环境检测', Icons.travel_explore_outlined, const EnvCheckToolPage()),
-      ('Shizuku', Icons.api_outlined, Scaffold(
+      ('Shizuku 策略', Icons.api_outlined, Scaffold(
         appBar: AppBar(title: const Text('Shizuku 策略')),
         body: const ShizukuSettingsPage(),
       )),

@@ -33,13 +33,47 @@ object ShizukuHelper {
         }
     }
 
-    /** Is the Shizuku manager app present on the device? */
+    /** 兼容的权限管理器包名：官方 Shizuku（新旧包名）与 Stellar（Shizuku 深度定制分支）。 */
+    private val MANAGER_PACKAGES = listOf(
+        "moe.shizuku.privileged.api",
+        "rikka.shizuku",
+        "roro.stellar.manager",
+    )
+
+    /** Is a Shizuku-compatible manager app (Shizuku / Stellar) present on the device? */
     @JvmStatic
     fun isInstalled(context: Context): Boolean = try {
         val pm = context.packageManager
-        pm.getPackageInfo("rikka.shizuku", 0) != null
+        MANAGER_PACKAGES.any { pkg ->
+            try {
+                pm.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
     } catch (t: Throwable) {
         false
+    }
+
+    /** 返回检测到的权限管理器名称：Stellar / Shizuku / 空串。 */
+    @JvmStatic
+    fun managerLabel(context: Context): String = try {
+        val pm = context.packageManager
+        fun has(pkg: String) = try {
+            pm.getPackageInfo(pkg, 0)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        when {
+            has("roro.stellar.manager") -> "Stellar"
+            has("moe.shizuku.privileged.api") -> "Shizuku"
+            has("rikka.shizuku") -> "Shizuku"
+            else -> ""
+        }
+    } catch (t: Throwable) {
+        ""
     }
 
     /** Is a live Shizuku binder available right now? */

@@ -31,6 +31,8 @@ import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
 import androidx.core.content.FileProvider
+import com.rosan.dhizuku.api.Dhizuku
+import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -141,6 +143,11 @@ class MainActivity : FlutterActivity() {
                 result.success(safeBool { startScreenFilter(color, alpha) })
                 return
             }
+            "openApp" -> {
+                // 启动其它应用（需主线程）
+                result.success(safeBool { openApp(args.string("packageName")) })
+                return
+            }
         }
 
         // Everything else may block – push it to a background thread.
@@ -215,6 +222,9 @@ class MainActivity : FlutterActivity() {
                     "getBatteryWhitelist" -> safeStringList { getBatteryWhitelist() }
                     "setBatteryWhitelist" -> safeBool { setBatteryWhitelist(args.string("packageName"), args.bool("allow", true)) }
                     "getAppIcon" -> getAppIcon(args.string("packageName"))
+                    "shizukuManager" -> ShizukuHelper.managerLabel(applicationContext)
+                    "dhizukuStatus" -> safeAnyMap { dhizukuStatus() }
+                    "dhizukuRequestPermission" -> safeBool { dhizukuRequestPermission() }
                     "runShell" -> runShell(
                         args.string("command"),
                         args.bool("useRoot", false),
@@ -1545,5 +1555,77 @@ class MainActivity : FlutterActivity() {
     } catch (t: Throwable) {
         Log.w(TAG, "getAppIcon failed", t)
         null
+    }
+
+
+    // ------------------------------------------------------------------
+    // v1.5.0：Stellar / Dhizuku 兼容与打开应用
+    // ------------------------------------------------------------------
+
+    /** 探测 Dhizuku（设备所有者权限分享）状态。 */
+    private fun dhizukuStatus(): Map<String, Any?> {
+        val installed = isPackageInstalled("com.rosan.dhizuku")
+        var initialized = false
+        var granted = false
+        var versionName = ""
+        if (installed) {
+            try {
+                initialized = Dhizuku.init(applicationContext)
+                if (initialized) {
+                    granted = try { Dhizuku.isPermissionGranted() } catch (_: Throwable) { false }
+                    versionName = try { Dhizuku.getVersionName() ?: "" } catch (_: Throwable) { "" }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "dhizukuStatus failed", t)
+            }
+        }
+        return linkedMapOf(
+            "installed" to installed,
+            "initialized" to initialized,
+            "permissionGranted" to granted,
+            "versionName" to versionName,
+        )
+    }
+
+    /** 请求 Dhizuku 授权（在 Dhizuku 中弹窗确认）。 */
+    private fun dhizukuRequestPermission(): Boolean {
+        return try {
+            if (!isPackageInstalled("com.rosan.dhizuku")) return false
+            if (!Dhizuku.init(applicationContext)) return false
+            if (Dhizuku.isPermissionGranted()) return true
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val granted = java.util.concurrent.atomic.AtomicBoolean(false)
+            val listener = object : DhizukuRequestPermissionListener() {
+                override fun onRequestPermission(grantResult: Int) {
+                    granted.set(grantResult == PackageManager.PERMISSION_GRANTED)
+                    latch.countDown()
+                }
+            }
+            Dhizuku.requestPermission(listener)
+            latch.await(60, TimeUnit.SECONDS)
+            granted.get() || Dhizuku.isPermissionGranted()
+        } catch (t: Throwable) {
+            Log.w(TAG, "dhizukuRequestPermission failed", t)
+            false
+        }
+    }
+
+    /** 通过包名启动应用主界面。 */
+    private fun openApp(packageName: String): Boolean = try {
+        if (!isSafePackageName(packageName)) {
+            false
+        } else {
+            val intent = packageManager.getLaunchIntentForPackage(packageName)
+            if (intent == null) {
+                false
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                true
+            }
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "openApp failed", t)
+        false
     }
 }

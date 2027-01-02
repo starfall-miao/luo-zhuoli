@@ -3,6 +3,41 @@
 本文件记录「落·卓理」的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（`主.次.修订+构建号`）。
 
+## [1.5.0+8] - 2027-01-02
+
+### 界面与交互重构（针对反馈：工具难找 / 横屏图标过大 / 权限管理占首位）
+- **工具优先的底部导航**：工具（默认首页）/ 应用 / 终端 / 设备 / 更多；权限与提权入口收拢进「更多」，不再占首屏
+- **工具页重构**：分类胶囊改为自动换行（全部可见，无需横向滑动）；工具网格改为自适应列数（单元最大约 92px），横屏/平板不再出现巨大图标；图标统一 18px
+- **全局工具搜索**：顶栏 🔍 打开「搜索全部工具」页，默认按分类列出全部工具 + 即时过滤
+- 内容区最大宽度 860、Dock 最大宽度 520 并居中，横屏排版更稳
+- 移除旧「概览」首页（大卡片+权限优先），收藏与最近使用保留在工具页
+- 新增「更多」页：权限与提权（状态总览 / 权限管理 / Shizuku·Stellar 策略 / 设备管理员）、应用与系统工具入口、设置、关于
+
+### 权限与兼容性
+- **Stellar 兼容**：Shizuku 检测支持 Stellar（roro.stellar.manager）与官方 Shizuku 双包名（moe.shizuku.privileged.api / rikka.shizuku），状态显示管理器名称并可一键打开
+- **Dhizuku 兼容**：接入 Dhizuku-API 2.5.3（Java 8 字节码，兼容 Java 17 构建），支持安装/连接/授权检测、发起授权请求、打开 Dhizuku
+- 权限状态总览重写：Root / Shizuku·Stellar / Dhizuku / 设备管理员 / 无障碍 / 悬浮窗 / 所有文件访问 / 通知，逐项带操作
+
+### 新增功能（补齐修复缺失项）
+- **应用守护**：Doze 白名单 + 待机分组 active + 后台 AppOps，按应用开关（root/Shizuku）
+- **开机动画制作**：选帧图片、设分辨率/fps/循环，生成 bootanimation.zip；可打包为 Magisk 模块刷入
+- **WebDAV 云备份**：应用设置快照导出、上传、云端列表、恢复（Basic 认证）
+- **定时备份**：6/12/24/72 小时间隔，应用启动时补执行到期备份，可同时上传 WebDAV
+- **无障碍与悬浮窗管理**：启停本应用无障碍服务、打开无障碍设置；按应用设置 SYSTEM_ALERT_WINDOW（appops）
+- **安卓 ID**：查看 / 随机生成 / 写入 Settings.Secure.ANDROID_ID（root）
+- **音量键切歌**：无障碍服务拦截长按音量键 → 上一首/下一首（开关持久化）
+- 工具注册表扩展为 14 分类 / 69 工具（新增「备份与同步」分类）
+
+### 原生层
+- MainActivity：新增 `shizukuManager`、`dhizukuStatus`、`dhizukuRequestPermission`、`openApp`
+- ShizukuHelper：多包名检测 + `managerLabel`（Shizuku / Stellar）
+- LuoAccessibilityService：`FLAG_REQUEST_FILTER_KEY_EVENTS` + `onKeyEvent` 音量键长按切歌
+- Manifest：INTERNET 权限、usesCleartextTraffic（局域网 WebDAV）、Dhizuku / Stellar 包查询
+- 依赖：`io.github.iamr0s:Dhizuku-API:2.5.3`、`archive: ^4.0.0`
+
+### 版本号
+- `1.4.1+7` → `1.5.0+8`
+
 ## [1.4.1+7] - 2027-01-02
 
 ### 变更

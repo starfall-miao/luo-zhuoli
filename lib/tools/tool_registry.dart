@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'accessibility_overlay_tool.dart';
+import 'android_id_tool.dart';
+import 'app_guard_tool.dart';
 import 'app_manage_tools.dart';
 import 'app_permission_tool.dart';
+import 'boot_animation_tool.dart';
 import 'battery_manage_tool.dart';
 import 'codec_tools.dart';
 import 'color_tools.dart';
@@ -17,9 +21,12 @@ import 'network_tools.dart';
 import 'permission_status_tool.dart';
 import 'qrcode_tool.dart';
 import 'scene_tools.dart';
+import 'scheduled_backup_tool.dart';
 import 'screen_filter_tool.dart';
 import 'text_tools.dart';
+import 'webdav_backup_tool.dart';
 import 'user_manage_tool.dart';
+import 'volume_key_tool.dart';
 import 'virtual_memory_tool.dart';
 
 /// 工具注册表：所有工具的元数据 + 分类，工具箱主页据此渲染与搜索。
@@ -158,6 +165,7 @@ final toolCategories = <ToolCategory>[
       ToolEntry('权限管理', '查看并授予/撤销应用权限', Icons.verified_user_outlined, (_) => const AppPermissionToolPage()),
       ToolEntry('缓存清理', '仅清缓存，不动数据', Icons.cleaning_services_outlined, (_) => const AppCacheToolPage()),
       ToolEntry('应用备份', '数据备份/恢复（tar）', Icons.inventory_2_outlined, (_) => const AppBackupToolPage()),
+      ToolEntry('应用守护', 'Doze 白名单/后台常驻', Icons.shield_rounded, (_) => const AppGuardToolPage()),
     ],
   ),
   ToolCategory(
@@ -186,6 +194,19 @@ final toolCategories = <ToolCategory>[
       ToolEntry('环境检测', 'root/Magisk/Xposed/模拟器', Icons.travel_explore_outlined, (_) => const EnvCheckToolPage()),
       ToolEntry('权限状态总览', '各系统权限/提权通道状态', Icons.shield_outlined, (_) => const PermissionStatusToolPage()),
       ToolEntry('多用户管理', '查看/创建/切换/删除系统用户', Icons.group_outlined, (_) => const UserManageToolPage()),
+      ToolEntry('开机动画', '帧图片打包为 bootanimation.zip', Icons.movie_outlined, (_) => const BootAnimationToolPage()),
+      ToolEntry('无障碍与悬浮窗', '无障碍服务开关 / 按应用悬浮窗权限', Icons.accessibility_new_outlined, (_) => const AccessibilityOverlayToolPage()),
+      ToolEntry('安卓 ID', '查看/修改 ANDROID_ID（root）', Icons.fingerprint_outlined, (_) => const AndroidIdToolPage()),
+      ToolEntry('音量键切歌', '长按音量键切上一首/下一首', Icons.music_note_outlined, (_) => const VolumeKeyToolPage()),
+    ],
+  ),
+  ToolCategory(
+    'backup',
+    '备份与同步',
+    Icons.cloud_outlined,
+    [
+      ToolEntry('WebDAV 云备份', '设置快照上传/恢复', Icons.cloud_upload_outlined, (_) => const WebdavBackupToolPage()),
+      ToolEntry('定时备份', '按间隔自动备份设置', Icons.schedule_outlined, (_) => const ScheduledBackupToolPage()),
     ],
   ),
   ToolCategory(

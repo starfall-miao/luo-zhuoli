@@ -278,3 +278,38 @@ class AppChip extends StatelessWidget {
     );
   }
 }
+
+/// 自适应工具网格：按最大单元宽度计算列数，横竖屏/平板都不会把图标放大得离谱。
+class AppTileGrid extends StatelessWidget {
+  const AppTileGrid({
+    super.key,
+    required this.children,
+    this.maxExtent = 92,
+    this.aspectRatio = 0.92,
+    this.spacing = 8,
+  });
+
+  final List<Widget> children;
+  final double maxExtent;
+  final double aspectRatio;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final count = (width / maxExtent).floor().clamp(2, 12);
+        return GridView.count(
+          crossAxisCount: count,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: spacing,
+          crossAxisSpacing: spacing,
+          childAspectRatio: aspectRatio,
+          children: children,
+        );
+      },
+    );
+  }
+}

@@ -6,8 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../theme/app_theme.dart';
 import '../../tools/tool_registry.dart';
 import '../../tools/widgets.dart';
+import '../widgets/app_ui.dart';
 
-/// 工具箱页：FlClash 风格搜索 + 分类胶囊 + 卡片网格 + 收纳盒 + 最近使用。
+/// 工具箱页：搜索 + 全部分类胶囊（换行展示，无需横向翻找）+ 自适应网格 + 收纳盒 + 最近使用。
 class ToolsPage extends StatefulWidget {
   const ToolsPage({super.key});
 
@@ -121,11 +122,11 @@ class _ToolsPageState extends State<ToolsPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
           child: TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
-              hintText: '搜索工具（$_totalTools 个）',
+              hintText: '搜索工具（共 $_totalTools 个）',
               prefixIcon: const Icon(Icons.search, size: 20),
               isDense: true,
               suffixIcon: _query.isEmpty
@@ -138,24 +139,20 @@ class _ToolsPageState extends State<ToolsPage> {
           ),
         ),
         if (!searching)
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _chip('all', '全部', icon: Icons.grid_view_rounded),
-                const SizedBox(width: 6),
-                _chip('favorites', '收纳盒（${_favorites.length}）', icon: Icons.star_outline_rounded),
-                if (_recent.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  _chip('recent', '最近使用', icon: Icons.history_rounded),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _chip('all', '全部', Icons.grid_view_rounded),
+                  _chip('favorites', '收纳盒 ${_favorites.length}', Icons.star_outline_rounded),
+                  if (_recent.isNotEmpty) _chip('recent', '最近使用', Icons.history_rounded),
+                  for (final c in toolCategories) _chip(c.id, c.name, c.icon),
                 ],
-                for (final c in toolCategories) ...[
-                  const SizedBox(width: 6),
-                  _chip(c.id, c.name, icon: c.icon),
-                ],
-              ],
+              ),
             ),
           ),
         Expanded(
@@ -163,14 +160,15 @@ class _ToolsPageState extends State<ToolsPage> {
               ? (results.isEmpty
                   ? const Center(child: Text('没有匹配的工具'))
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 20),
                       itemCount: results.length,
                       itemBuilder: (_, i) {
                         final (cat, tool) = results[i];
                         final fav = _favorites.contains(tool.name);
                         return ListTile(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          leading: _ToolIcon(icon: tool.icon, size: 36),
+                          dense: true,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          leading: _ToolIcon(icon: tool.icon, size: 34),
                           title: Text(tool.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${tool.subtitle} · ${cat.name}', style: const TextStyle(fontSize: 11.5)),
                           trailing: Row(
@@ -192,13 +190,13 @@ class _ToolsPageState extends State<ToolsPage> {
               : showFavorites
                   ? (favorites.isEmpty
                       ? _emptyHint(context, '收纳盒还是空的。\n在工具箱里长按任意工具即可收藏到这里。')
-                      : _grid(context, favorites))
+                      : _gridPage(context, favorites))
                   : showRecent
                       ? (recent.isEmpty
                           ? _emptyHint(context, '还没有使用过工具。')
-                          : _grid(context, recent))
+                          : _gridPage(context, recent))
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           itemCount: categories.length,
                           itemBuilder: (_, i) {
                             final c = categories[i];
@@ -206,10 +204,10 @@ class _ToolsPageState extends State<ToolsPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(4, 14, 0, 8),
+                                  padding: const EdgeInsets.fromLTRB(4, 12, 0, 6),
                                   child: Row(
                                     children: [
-                                      Icon(c.icon, size: 16, color: cs.primary),
+                                      Icon(c.icon, size: 15, color: cs.primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         c.name,
@@ -220,16 +218,12 @@ class _ToolsPageState extends State<ToolsPage> {
                                         '${c.tools.length}',
                                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                                       ),
+                                      const Spacer(),
+                                      Text('长按收藏', style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant.withValues(alpha: 0.7))),
                                     ],
                                   ),
                                 ),
-                                GridView.count(
-                                  crossAxisCount: 4,
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  mainAxisSpacing: 10,
-                                  crossAxisSpacing: 10,
-                                  childAspectRatio: 0.82,
+                                AppTileGrid(
                                   children: [
                                     for (final t in c.tools)
                                       _ToolTile(
@@ -248,7 +242,7 @@ class _ToolsPageState extends State<ToolsPage> {
     );
   }
 
-  Widget _chip(String id, String label, {required IconData icon}) {
+  Widget _chip(String id, String label, IconData icon) {
     return ChoiceChip(
       label: Text(label),
       avatar: Icon(icon, size: 15),
@@ -266,17 +260,11 @@ class _ToolsPageState extends State<ToolsPage> {
     );
   }
 
-  Widget _grid(BuildContext context, List<ToolEntry> tools) {
+  Widget _gridPage(BuildContext context, List<ToolEntry> tools) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.82,
+        AppTileGrid(
           children: [
             for (final t in tools)
               _ToolTile(entry: t, onTap: () => _open(t), onLongPress: () => _toggleFavorite(t)),
@@ -321,23 +309,31 @@ class _ToolTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: Ink(
-        decoration: AppShape.card(cs, radius: 18),
+        decoration: AppShape.card(cs, radius: 16),
         child: InkWell(
-          customBorder: AppShape.all(18),
+          customBorder: AppShape.all(16),
           onTap: onTap,
           onLongPress: onLongPress,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _ToolIcon(icon: entry.icon, size: 38),
-                const SizedBox(height: 7),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(entry.icon, color: cs.primary, size: 18),
+                ),
+                const SizedBox(height: 5),
                 Text(
                   entry.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
                   textAlign: TextAlign.center,
                 ),
               ],

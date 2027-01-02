@@ -17,7 +17,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const String appVersion = '1.4.1+7';
+  static const String appVersion = '1.5.0+8';
 
   static const _customColors = <int>[
     0xFFEF4444, 0xFFF97316, 0xFFEAB308, 0xFF22C55E, 0xFF14B8A6, 0xFF0EA5E9,

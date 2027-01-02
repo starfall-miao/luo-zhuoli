@@ -24,6 +24,7 @@ void _setupMockChannel(WidgetTester tester) {
         case 'getAppPermissions':
         case 'getAppComponents':
         case 'getEnvCheck':
+        case 'dhizukuStatus':
           return <String, Object>{};
         default:
           return false;
@@ -33,7 +34,6 @@ void _setupMockChannel(WidgetTester tester) {
 }
 
 Future<void> _disposeTree(WidgetTester tester) async {
-  // 销毁树：取消首页「系统脉搏」的周期计时器，避免测试结束时有挂起计时器。
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(milliseconds: 50));
 }
@@ -44,36 +44,37 @@ void main() {
     _setupMockChannel(tester);
 
     await tester.pumpWidget(const LuoZhuoliApp());
-    // 用固定 pump 而非 pumpAndSettle：首页有持续的加载/计时器动画，不会 settle。
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // 底部导航 5 个入口存在（'概览' 同时出现在 AppBar 标题，故用 findsWidgets）
-    expect(find.text('概览'), findsWidgets);
+    // 底部导航 5 个入口（工具优先）
+    expect(find.text('工具'), findsOneWidget);
     expect(find.text('应用'), findsOneWidget);
     expect(find.text('终端'), findsOneWidget);
     expect(find.text('设备'), findsOneWidget);
-    expect(find.text('工具'), findsOneWidget);
+    expect(find.text('更多'), findsOneWidget);
 
     await _disposeTree(tester);
   });
 
-  testWidgets('切换到应用页与终端页不报错', (WidgetTester tester) async {
+  testWidgets('切换到应用页、终端页与更多页不报错', (WidgetTester tester) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     _setupMockChannel(tester);
 
     await tester.pumpWidget(const LuoZhuoliApp());
     await tester.pump(const Duration(milliseconds: 200));
 
-    // 切到应用页
     await tester.tap(find.text('应用'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('应用管理'), findsWidgets);
 
-    // 切到终端页
     await tester.tap(find.text('终端'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('终端'), findsWidgets);
+
+    await tester.tap(find.text('更多'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('权限与提权'), findsOneWidget);
 
     await _disposeTree(tester);
   });
