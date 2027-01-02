@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -212,6 +214,7 @@ class MainActivity : FlutterActivity() {
                     "areNotificationsEnabled" -> areNotificationsEnabled()
                     "getBatteryWhitelist" -> safeStringList { getBatteryWhitelist() }
                     "setBatteryWhitelist" -> safeBool { setBatteryWhitelist(args.string("packageName"), args.bool("allow", true)) }
+                    "getAppIcon" -> getAppIcon(args.string("packageName"))
                     "runShell" -> runShell(
                         args.string("command"),
                         args.bool("useRoot", false),
@@ -1518,5 +1521,29 @@ class MainActivity : FlutterActivity() {
         if (!isSafePackageName(packageName)) return false
         val sign = if (allow) "+" else "-"
         return execPrivileged("cmd deviceidle whitelist $sign$packageName").exitCode == 0
+    }
+
+    // ------------------------------------------------------------------
+    // v1.4.0：应用图标（PNG 字节，供应用列表显示）
+    // ------------------------------------------------------------------
+
+    private fun getAppIcon(packageName: String): ByteArray? = try {
+        if (!isSafePackageName(packageName)) {
+            null
+        } else {
+            val drawable = packageManager.getApplicationIcon(packageName)
+            val size = 96
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            val out = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            out.toByteArray()
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "getAppIcon failed", t)
+        null
     }
 }

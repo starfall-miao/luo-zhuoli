@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../service_locator.dart';
+import '../widgets/app_ui.dart';
 
 /// Shizuku 策略设置页：切换 official / custom / auto 三种模式。
 ///
@@ -55,58 +56,70 @@ class _ShizukuSettingsPageState extends State<ShizukuSettingsPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    final cs = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.only(top: 4, bottom: 24),
       children: [
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            '落·卓理使用自定义命名的 Shizuku 兼容 API（com.luozhuoli.api.*），'
-            '不与官方或其它魔改版冲突。以下策略决定请求如何被拦截与路由。',
-            style: Theme.of(context).textTheme.bodyMedium,
+        AppCard(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.api_rounded, color: cs.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '落·卓理使用自定义命名的 Shizuku 兼容 API（com.luozhuoli.api.*），'
+                  '不与官方或其它魔改版冲突。以下策略决定请求如何被拦截与路由。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        RadioGroup<String>(
-          groupValue: _strategy,
-          onChanged: (v) {
-            if (v != null) _set(v);
-          },
+        const AppSectionTitle('路由策略'),
+        AppCard(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: RadioGroup<String>(
+            groupValue: _strategy,
+            onChanged: (v) {
+              if (v != null) _set(v);
+            },
+            child: Column(
+              children: _options.map((o) {
+                return RadioListTile<String>(
+                  value: o.$1,
+                  title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(o.$3, style: const TextStyle(fontSize: 12)),
+                  activeColor: cs.primary,
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        const AppSectionTitle('当前策略'),
+        AppCard(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
           child: Column(
-            children: _options.map((o) {
-              return RadioListTile<String>(
-                value: o.$1,
-                title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(o.$3),
-                activeColor: Theme.of(context).colorScheme.primary,
-              );
-            }).toList(),
-          ),
-        ),
-        const Divider(height: 24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Text('当前策略', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 4),
-                  Text(_label(_strategy),
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          )),
-                  const SizedBox(height: 12),
-                  Text('自定义 API 标识', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 4),
-                  const SelectableText('com.luozhuoli.api.ILuoApiService'),
+                  Text('生效策略', style: Theme.of(context).textTheme.bodySmall),
+                  const Spacer(),
+                  StatusPill(label: _label(_strategy), color: cs.primary, dense: true),
                 ],
               ),
-            ),
+              const SizedBox(height: 14),
+              Text('自定义 API 标识', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              const SelectableText(
+                'com.luozhuoli.api.ILuoApiService',
+                style: TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+              ),
+            ],
           ),
         ),
       ],

@@ -4,9 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../service_locator.dart';
 import '../../services/settings_service.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/theme_skins.dart';
+import '../widgets/app_ui.dart';
 
-/// 设置页：外观（主题模式 / 皮肤）、权限通道、关于。
+/// 设置页：外观（主题模式 / 皮肤 / 自定义主色 / 字体缩放）、权限通道、关于。
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -15,10 +17,17 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const String appVersion = '1.3.0+5';
+  static const String appVersion = '1.4.0+6';
+
+  static const _customColors = <int>[
+    0xFFEF4444, 0xFFF97316, 0xFFEAB308, 0xFF22C55E, 0xFF14B8A6, 0xFF0EA5E9,
+    0xFF6366F1, 0xFF8B5CF6, 0xFFD946EF, 0xFFEC4899, 0xFF64748B, 0xFF0F172A,
+  ];
 
   ThemeMode _themeMode = gThemeMode.value;
   String _skinId = gSkinId.value;
+  int? _customSeed = gCustomSeed.value;
+  double _textScale = gTextScale.value;
   PrivilegeMode _privilegeMode = privilegeEngine.preferredMode;
 
   Future<void> _persist(Future<void> Function(SettingsService s) action) async {
@@ -37,9 +46,27 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _setSkin(String id) {
-    setState(() => _skinId = id);
+    setState(() {
+      _skinId = id;
+      _customSeed = null;
+    });
     gSkinId.value = id;
-    _persist((s) => s.setSkinId(id));
+    gCustomSeed.value = null;
+    _persist((s) async {
+      await s.setSkinId(id);
+      await s.setCustomSeed(null);
+    });
+  }
+
+  void _setCustomSeed(int? color) {
+    setState(() => _customSeed = color);
+    gCustomSeed.value = color;
+    _persist((s) => s.setCustomSeed(color));
+  }
+
+  void _setTextScale(double v) {
+    setState(() => _textScale = v);
+    gTextScale.value = v;
   }
 
   void _setPrivilegeMode(PrivilegeMode m) {
@@ -55,141 +82,221 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          _sectionTitle(context, '外观'),
-          Card(
-            margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('主题模式', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment(value: ThemeMode.system, label: Text('跟随系统'), icon: Icon(Icons.brightness_auto_outlined)),
-                        ButtonSegment(value: ThemeMode.light, label: Text('浅色'), icon: Icon(Icons.light_mode_outlined)),
-                        ButtonSegment(value: ThemeMode.dark, label: Text('深色'), icon: Icon(Icons.dark_mode_outlined)),
-                      ],
-                      selected: {_themeMode},
-                      onSelectionChanged: (s) => _setThemeMode(s.first),
-                    ),
+          const AppSectionTitle('外观'),
+          AppCard(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('主题模式', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: ThemeMode.system, label: Text('跟随系统'), icon: Icon(Icons.brightness_auto_outlined)),
+                      ButtonSegment(value: ThemeMode.light, label: Text('浅色'), icon: Icon(Icons.light_mode_outlined)),
+                      ButtonSegment(value: ThemeMode.dark, label: Text('深色'), icon: Icon(Icons.dark_mode_outlined)),
+                    ],
+                    selected: {_themeMode},
+                    onSelectionChanged: (s) => _setThemeMode(s.first),
                   ),
-                  const SizedBox(height: 16),
-                  Text('主题皮肤', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final skin in themeSkins)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _setSkin(skin.id),
-                          child: Container(
-                            width: 74,
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _skinId == skin.id ? cs.primary : cs.outlineVariant,
-                                width: _skinId == skin.id ? 2 : 1,
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(color: skin.seed, shape: BoxShape.circle),
-                                  child: _skinId == skin.id
-                                      ? const Icon(Icons.check, color: Colors.white, size: 20)
-                                      : null,
-                                ),
-                                const SizedBox(height: 6),
-                                Text(skin.name, style: const TextStyle(fontSize: 11.5), textAlign: TextAlign.center),
-                              ],
+                ),
+                const SizedBox(height: 18),
+                const Text('主题皮肤', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final skin in themeSkins)
+                      _SkinSwatch(
+                        name: skin.name,
+                        color: skin.seed,
+                        selected: _customSeed == null && _skinId == skin.id,
+                        onTap: () => _setSkin(skin.id),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    const Text('自定义主色', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    const Spacer(),
+                    if (_customSeed != null)
+                      TextButton(
+                        onPressed: () => _setCustomSeed(null),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('恢复皮肤色', style: TextStyle(fontSize: 12)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final color in _customColors)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(30),
+                        onTap: () => _setCustomSeed(color),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: Color(color),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _customSeed == color ? cs.onSurface : Colors.transparent,
+                              width: 3,
                             ),
                           ),
+                          child: _customSeed == color
+                              ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                              : null,
                         ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    const Text('字体缩放', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    const Spacer(),
+                    Text('${(_textScale * 100).round()}%', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                Slider(
+                  value: _textScale,
+                  min: 0.85,
+                  max: 1.2,
+                  divisions: 7,
+                  label: '${(_textScale * 100).round()}%',
+                  onChanged: _setTextScale,
+                  onChangeEnd: (v) => _persist((s) => s.setTextScale(v)),
+                ),
+              ],
+            ),
+          ),
+          const AppSectionTitle('权限通道'),
+          AppCard(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<PrivilegeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: PrivilegeMode.root, label: Text('Root'), icon: Icon(Icons.admin_panel_settings_outlined)),
+                      ButtonSegment(value: PrivilegeMode.shizuku, label: Text('Shizuku'), icon: Icon(Icons.api_outlined)),
+                      ButtonSegment(value: PrivilegeMode.shell, label: Text('Shell'), icon: Icon(Icons.terminal_outlined)),
                     ],
+                    selected: {_privilegeMode},
+                    onSelectionChanged: (s) => _setPrivilegeMode(s.first),
                   ),
-                  const SizedBox(height: 6),
-                  Text('选择皮肤后整个界面的 Material 3 配色会立即变化。', style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '应用管理、模块、系统工具等特权操作优先走所选通道；不可用时自动回退。具体 Shizuku 策略可在侧栏「Shizuku」页调整。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
           ),
-          _sectionTitle(context, '权限通道'),
-          Card(
-            margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<PrivilegeMode>(
-                      segments: const [
-                        ButtonSegment(value: PrivilegeMode.root, label: Text('Root'), icon: Icon(Icons.admin_panel_settings_outlined)),
-                        ButtonSegment(value: PrivilegeMode.shizuku, label: Text('Shizuku'), icon: Icon(Icons.api_outlined)),
-                        ButtonSegment(value: PrivilegeMode.shell, label: Text('Shell'), icon: Icon(Icons.terminal_outlined)),
-                      ],
-                      selected: {_privilegeMode},
-                      onSelectionChanged: (s) => _setPrivilegeMode(s.first),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '应用管理、模块、系统工具等特权操作优先走所选通道；不可用时自动回退。具体 Shizuku 策略可在侧栏「Shizuku」页调整。',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          _sectionTitle(context, '关于'),
-          Card(
-            margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          const AppSectionTitle('关于'),
+          AppCard(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(Icons.handyman_outlined, color: cs.primary),
-                  title: const Text('落·卓理'),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(Icons.handyman_rounded, color: cs.primary),
+                  ),
+                  title: const Text('落·卓理', style: TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: const Text('专业安卓高级权限管理器'),
-                  trailing: const Text(appVersion, style: TextStyle(fontFamily: 'monospace')),
+                  trailing: Text(appVersion, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.code_outlined, color: cs.primary),
-                  title: const Text('开源许可'),
-                  subtitle: const Text('GPL-3.0 License'),
+                const ListTile(
+                  leading: Icon(Icons.balance_outlined),
+                  title: Text('开源许可'),
+                  subtitle: Text('GPL-3.0 License'),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.info_outline, color: cs.primary),
-                  title: const Text('版本变更记录'),
-                  subtitle: const Text('见仓库 CHANGELOG.md（GitHub Releases 同步附带）'),
+                const ListTile(
+                  leading: Icon(Icons.info_outline_rounded),
+                  title: Text('版本变更记录'),
+                  subtitle: Text('见仓库 CHANGELOG.md（GitHub Releases 同步附带）'),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              '落·卓理 · 为玩机而生',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _sectionTitle(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+class _SkinSwatch extends StatelessWidget {
+  const _SkinSwatch({required this.name, required this.color, required this.selected, required this.onTap});
+
+  final String name;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        width: 72,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: selected ? cs.primary.withValues(alpha: 0.08) : null,
+          border: Border.all(
+            color: selected ? cs.primary : AppSurface.border(cs),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: selected ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
+            ),
+            const SizedBox(height: 6),
+            Text(name, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+          ],
+        ),
       ),
     );
   }

@@ -21,6 +21,8 @@ Future<void> bootstrapSettings() async {
     final s = SettingsService(prefs);
     gThemeMode.value = s.themeMode;
     gSkinId.value = s.skinId;
+    gCustomSeed.value = s.customSeed;
+    gTextScale.value = s.textScale;
     privilegeEngine.preferredMode = s.preferredMode;
   } catch (_) {
     // 无法读取设置时使用默认值
@@ -33,15 +35,22 @@ class LuoZhuoliApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([gThemeMode, gSkinId]),
+      listenable: Listenable.merge([gThemeMode, gSkinId, gCustomSeed, gTextScale]),
       builder: (context, _) {
-        final seed = skinById(gSkinId.value).seed;
+        final custom = gCustomSeed.value;
+        final seed = custom != null ? Color(custom) : skinById(gSkinId.value).seed;
         return MaterialApp(
           title: '落·卓理',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(seed: seed),
           darkTheme: AppTheme.dark(seed: seed),
           themeMode: gThemeMode.value,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(gTextScale.value),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: const AppShell(),
         );
       },

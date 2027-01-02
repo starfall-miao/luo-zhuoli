@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 
 /// 与 Android 原生层（MainActivity / ShizukuHelper / DeviceAdmin）通信的桥。
@@ -574,5 +576,25 @@ class NativeBridge {
     } catch (_) {
       return false;
     }
+  }
+
+  // ---- v1.4.0：应用图标 ----
+
+  static final Map<String, Uint8List> _iconCache = {};
+
+  /// 读取应用图标（PNG 字节，带内存缓存）；失败返回 null。
+  Future<Uint8List?> getAppIcon(String pkg) async {
+    final cached = _iconCache[pkg];
+    if (cached != null) return cached;
+    try {
+      final res = await _invoke<Uint8List>('getAppIcon', {'packageName': pkg});
+      if (res != null && res.isNotEmpty) {
+        _iconCache[pkg] = res;
+        return res;
+      }
+    } catch (_) {
+      // 忽略图标读取失败
+    }
+    return null;
   }
 }

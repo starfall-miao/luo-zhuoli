@@ -14,6 +14,8 @@ class SettingsService {
   static const _kShowWarning = 'show_root_warning';
   static const _kDynamicColor = 'dynamic_color';
   static const _kSkinId = 'theme_skin';
+  static const _kCustomSeed = 'custom_seed';
+  static const _kTextScale = 'text_scale';
 
   ThemeMode get themeMode {
     final v = _prefs.getString(_kThemeMode);
@@ -57,4 +59,20 @@ class SettingsService {
   String get skinId => _prefs.getString(_kSkinId) ?? 'luo';
 
   Future<void> setSkinId(String id) => _prefs.setString(_kSkinId, id);
+
+  /// 自定义主色（ARGB int，null = 跟随皮肤）。
+  int? get customSeed => _prefs.getInt(_kCustomSeed);
+
+  Future<void> setCustomSeed(int? value) async {
+    if (value == null) {
+      await _prefs.remove(_kCustomSeed);
+    } else {
+      await _prefs.setInt(_kCustomSeed, value);
+    }
+  }
+
+  /// 全局字体缩放（0.85 ~ 1.2）。
+  double get textScale => (_prefs.getDouble(_kTextScale) ?? 1.0).clamp(0.85, 1.2);
+
+  Future<void> setTextScale(double value) => _prefs.setDouble(_kTextScale, value);
 }

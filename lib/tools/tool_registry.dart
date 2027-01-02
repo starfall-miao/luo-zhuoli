@@ -19,6 +19,7 @@ import 'qrcode_tool.dart';
 import 'scene_tools.dart';
 import 'screen_filter_tool.dart';
 import 'text_tools.dart';
+import 'user_manage_tool.dart';
 import 'virtual_memory_tool.dart';
 
 /// 工具注册表：所有工具的元数据 + 分类，工具箱主页据此渲染与搜索。
@@ -184,6 +185,7 @@ final toolCategories = <ToolCategory>[
       ToolEntry('内存清理', '缓存释放/结束后台', Icons.cleaning_services_outlined, (_) => const MemCleanPage()),
       ToolEntry('环境检测', 'root/Magisk/Xposed/模拟器', Icons.travel_explore_outlined, (_) => const EnvCheckToolPage()),
       ToolEntry('权限状态总览', '各系统权限/提权通道状态', Icons.shield_outlined, (_) => const PermissionStatusToolPage()),
+      ToolEntry('多用户管理', '查看/创建/切换/删除系统用户', Icons.group_outlined, (_) => const UserManageToolPage()),
     ],
   ),
   ToolCategory(
