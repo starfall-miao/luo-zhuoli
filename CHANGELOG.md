@@ -3,6 +3,19 @@
 本文件记录「落·卓理」的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（`主.次.修订+构建号`）。
 
+## [1.4.1+7] - 2027-01-02
+
+### 变更
+- **按 ABI 拆分构建**：CI 构建与 Release 均改用 `flutter build apk --release --split-per-abi`，产出并按 ABI 发布多个 APK：
+  - `luo-zhuoli-v1.4.1+7-arm64-v8a.apk`（现代 ARM64 设备，推荐）
+  - `luo-zhuoli-v1.4.1+7-armeabi-v7a.apk`（旧 32 位 ARM 设备）
+  - `luo-zhuoli-v1.4.1+7-x86_64.apk`（模拟器 / x86 设备）
+- Release 额外附带 `SHA256SUMS.txt` 校验文件
+- 单包体积显著小于通用包（只包含对应 ABI 的原生库）
+
+### 版本号
+- `1.4.0+6` → `1.4.1+7`
+
 ## [1.4.0+6] - 2027-01-02
 
 参照 FlClash（chen08209/FlClash）的 UI 设计语言全面重做界面，并补齐体验优化与新功能。

@@ -56,8 +56,8 @@ jobs:
           cache: true
       - name: 拉取依赖
         run: flutter pub get
-      - name: 构建 Release APK
-        run: flutter build apk --release
+      - name: 构建 Release APK（分 ABI）
+        run: flutter build apk --release --split-per-abi
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
@@ -91,23 +91,29 @@ jobs:
           VER=$(grep '^version:' pubspec.yaml | sed 's/version: //')
           echo "version=$VER" >> $GITHUB_OUTPUT
           echo "版本号: $VER"
-      - name: 构建 Release APK
-        run: flutter build apk --release
-      - name: 重命名 APK（带版本号）
+      - name: 构建 Release APK（分 ABI）
+        run: flutter build apk --release --split-per-abi
+      - name: 重命名 APK（按 ABI + 版本号）
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
         run: |
           mkdir -p dist
           # GitHub Release 附件不支持中文文件名（会静默剥离），故用 ASCII 名。
-          cp build/app/outputs/flutter-apk/app-release.apk \
-             "dist/luo-zhuoli-v${{ steps.ver.outputs.version }}.apk"
-          ls -1 dist/
+          # 分 ABI 产物：app-<abi>-release.apk → luo-zhuoli-v<ver>-<abi>.apk
+          for f in build/app/outputs/flutter-apk/*.apk; do
+            name=$(basename "$f" .apk)
+            abi=${name#app-}
+            abi=${abi%-release}
+            cp "$f" "dist/luo-zhuoli-v${{ steps.ver.outputs.version }}-$abi.apk"
+          done
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          ls -lh dist/
       - name: 创建 GitHub Release 并上传 APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: 落·卓理 v${{ steps.ver.outputs.version }}
           body_path: CHANGELOG.md
-          files: dist/*.apk
+          files: dist/*
           generate_release_notes: true
