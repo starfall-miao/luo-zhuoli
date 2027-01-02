@@ -42,6 +42,12 @@ class _AndroidIdToolPageState extends State<AndroidIdToolPage> {
     });
   }
 
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _current));
+    if (!mounted) return;
+    toolToast(context, '已复制');
+  }
+
   String _randomHex(int len) {
     final rng = Random.secure();
     const hex = '0123456789abcdef';
@@ -97,12 +103,7 @@ class _AndroidIdToolPageState extends State<AndroidIdToolPage> {
                             IconButton(
                               tooltip: '复制',
                               icon: const Icon(Icons.copy_outlined, size: 18),
-                              onPressed: _current.isEmpty
-                                  ? null
-                                  : () async {
-                                      await Clipboard.setData(ClipboardData(text: _current));
-                                      if (mounted) toolToast(context, '已复制');
-                                    },
+                              onPressed: _current.isEmpty ? null : _copy,
                             ),
                           ],
                         ),

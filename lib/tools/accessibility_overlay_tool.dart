@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../service_locator.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_ui.dart';
+import '../ui/widgets/app_ui.dart';
 import 'widgets.dart';
 
 /// 无障碍与悬浮窗管理：查看/开关无障碍服务，按应用管理 SYSTEM_ALERT_WINDOW。
