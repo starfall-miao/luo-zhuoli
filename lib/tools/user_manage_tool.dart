@@ -96,7 +96,7 @@ class _UserManageToolPageState extends State<UserManageToolPage> {
     final name = ctrl.text.trim();
     if (ok != true || name.isEmpty) return;
     final r = await nativeBridge.runShell('pm create-user ${_quote(name)}', useRoot: true);
-    final out = '${r['stdout'] ?? ''}'.trim();
+    final out = (r['stdout'] ?? '').trim();
     _toast((r['exitCode'] ?? '-1') == '0' ? '已创建用户：${out.isEmpty ? name : out}' : '创建失败：${(r['stderr'] ?? '').trim()}');
     await _load();
   }

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/services.dart';
 
 /// 与 Android 原生层（MainActivity / ShizukuHelper / DeviceAdmin）通信的桥。

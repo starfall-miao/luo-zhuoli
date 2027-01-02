@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../widgets/app_ui.dart';
+import '../../../theme/app_theme.dart';
+import '../../widgets/app_ui.dart';
 
 /// 权限状态卡片：左侧状态图标，右侧可选操作按钮（FlClash 风格圆润卡片）。
 class PermCard extends StatelessWidget {
