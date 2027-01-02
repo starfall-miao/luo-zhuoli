@@ -91,16 +91,20 @@ class _AppShellState extends State<AppShell> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 860),
-          child: IndexedStack(
-            index: _index,
-            children: [
-              for (var i = 0; i < _destinations.length; i++)
-                (i == _index || _built[i] != null) ? _page(i) : const SizedBox.shrink(),
-            ],
+          child: SizedBox.expand(
+            child: IndexedStack(
+              sizing: StackFit.expand,
+              index: _index,
+              children: [
+                for (var i = 0; i < _destinations.length; i++)
+                  (i == _index || _built[i] != null) ? _page(i) : const SizedBox.shrink(),
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: Center(
+        heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: AppDock(

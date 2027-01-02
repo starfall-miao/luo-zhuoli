@@ -299,7 +299,7 @@ class AppTileGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final count = (width / maxExtent).floor().clamp(2, 12);
+        final count = (width / maxExtent).round().clamp(3, 12);
         return GridView.count(
           crossAxisCount: count,
           shrinkWrap: true,
